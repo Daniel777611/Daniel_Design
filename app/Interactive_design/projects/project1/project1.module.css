@@ -150,6 +150,25 @@
   gap: 0;
 }
 
+.cabinLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 0 18px;
+  border: 1px solid #ededed;
+  border-radius: 8px;
+  color: #ededed;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.cabinLink:hover,
+.cabinLink:focus-visible {
+  background: #ededed;
+  color: #171717;
+}
+
 .videoContainer {
   position: relative;
   width: 82%;

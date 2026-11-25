@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141414">
+  <meta name="description" content="Ride with Luma and try the original Robotaxi passenger interface.">
+  <title>Robotaxi · Passenger experience</title>
+  <link rel="stylesheet" href="robotaxi/cabin.css">
+  <script type="module" src="robotaxi/cabin.js"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a href="/Interactive_design/projects/project1" id="portfolio-link">Case study</a>
+    <span>ROBOTAXI</span>
+    <span class="page-caption">Passenger experience</span>
+  </header>
+  <main>
+    <h1 class="sr-only">Robotaxi passenger experience</h1>
+    <section class="cabin" aria-label="Robotaxi passenger display">
+      <div class="city-view" aria-hidden="true">
+        <video id="city" muted loop playsinline preload="metadata" poster="assets/robotaxi/cabin/scene.webp">
+          <source src="assets/robotaxi/cabin/city.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="lighting" aria-hidden="true"></div>
+      <div class="cabin-top">
+        <button type="button" class="glass-button" data-panel="map" aria-controls="panel-map" aria-expanded="false">
+          <span class="icon icon-map" aria-hidden="true"></span><span>Map</span>
+        </button>
+        <div class="speed">
+          <output id="speed" aria-label="Vehicle speed" aria-live="off">0</output>
+          <span>MPH</span>
+          <span id="trip-state" class="trip-state" role="status">Ready to depart</span>
+        </div>
+      </div>
+      <aside class="control-rail" aria-label="Cabin controls">
+        <button type="button" class="glass-button" data-panel="voice" aria-controls="panel-voice" aria-expanded="true">
+          <span class="icon icon-voice" aria-hidden="true"></span><span id="voice-tab">Voice</span>
+        </button>
+        <div><span class="reading">81<small>°F</small></span><span>Outside</span></div>
+        <div><span class="reading"><output id="cabin-temperature">103</output><small>°F</small></span><span>Inside</span></div>
+        <button type="button" class="glass-button" data-panel="light" aria-controls="panel-light" aria-expanded="false">
+          <span class="icon icon-light" aria-hidden="true"></span><span>Light</span>
+        </button>
+        <button type="button" class="glass-button" data-panel="sound" aria-controls="panel-sound" aria-expanded="false">
+          <span class="icon icon-sound" aria-hidden="true"></span><span>Sounds</span>
+        </button>
+      </aside>
+      <section class="popover voice-panel" id="panel-voice" aria-labelledby="voice-title">
+        <div class="panel-heading">
+          <h2 id="voice-title">Luma</h2>
+          <button type="button" id="replay-reply" class="text-button">Play reply</button>
+        </div>
+        <p id="reply" role="status"></p>
+        <p id="transcript" class="transcript" hidden></p>
+        <div class="voice-actions" aria-label="Example phrases">
+          <button type="button" data-say="Let's go">Let’s go</button>
+          <button type="button" data-say="Stop">Stop</button>
+          <button type="button" data-say="Play music">Play music</button>
+        </div>
+        <form id="command-form" class="voice-form">
+          <input id="command" name="command" aria-label="Type a command for Luma" placeholder="Type a command" maxlength="200" autocomplete="off">
+          <button type="submit" class="text-button">Send</button>
+        </form>
+        <button type="button" id="microphone" class="mic-button" aria-pressed="false" aria-describedby="voice-status mic-note">
+          <span class="icon icon-voice" aria-hidden="true"></span><span>Use microphone</span>
+        </button>
+        <p id="voice-status" role="status" class="voice-status"></p>
+        <p id="mic-note" class="voice-note">Speech recognition is handled by your browser and may use its online service.</p>
+      </section>
+      <section class="popover map-panel" id="panel-map" aria-labelledby="map-title" hidden>
+        <div class="panel-heading"><h2 id="map-title">Map</h2><span id="map-status">At pickup</span></div>
+        <div class="map-grid" role="img" aria-label="Simulated city route">
+          <div class="map-route"><span id="map-vehicle"></span></div>
+        </div>
+        <div class="route-readout"><span>Distance</span><output id="trip-distance">0.00 mi</output></div>
+      </section>
+      <section class="popover utility-panel" id="panel-light" aria-labelledby="light-title" hidden>
+        <div class="panel-heading">
+          <h2 id="light-title">Cabin light</h2>
+          <button type="button" id="light-power" aria-pressed="true" class="text-button">On</button>
+        </div>
+        <label>Color <input type="range" id="light-hue" min="0" max="359" value="0"></label>
+        <label>Saturation <input type="range" id="light-saturation" min="0" max="100" value="0"></label>
+        <label>Brightness <input type="range" id="light-brightness" min="0" max="100" value="100"></label>
+      </section>
+      <section class="popover utility-panel" id="panel-sound" aria-labelledby="sound-title" hidden>
+        <div class="panel-heading">
+          <h2 id="sound-title">Sounds</h2>
+          <button type="button" id="music" aria-pressed="false" class="text-button">Play music</button>
+        </div>
+        <label>Music volume <input type="range" id="volume" min="0" max="100" value="55"></label>
+        <label class="voice-output">Luma voice <input type="checkbox" id="spoken-replies" checked></label>
+      </section>
+      <section class="popover utility-panel seat-panel" id="panel-seat" aria-labelledby="seat-title" hidden>
+        <div class="panel-heading"><h2 id="seat-title">Left airflow</h2></div>
+        <div class="vent-view" aria-hidden="true"><span id="vent-target"></span></div>
+        <label>Fan speed <input type="range" id="fan-speed" min="0" max="100" value="0"></label>
+        <label>Horizontal direction <input type="range" id="fan-x" min="0" max="180" value="90"></label>
+        <label>Vertical direction <input type="range" id="fan-y" min="0" max="180" value="90"></label>
+      </section>
+      <div class="climate-bar" aria-label="Passenger climate and trip">
+        <div class="seat-controls" data-seat="left" role="group" aria-label="Left passenger">
+          <div class="setpoint">
+            <button type="button" data-temp="1" aria-label="Raise left temperature"><span aria-hidden="true">⌃</span></button>
+            <output class="temperature" aria-label="Left temperature setpoint">75</output><small>°F</small>
+            <button type="button" data-temp="-1" aria-label="Lower left temperature"><span aria-hidden="true">⌄</span></button>
+          </div>
+          <button type="button" data-seat-action="cooling" aria-pressed="false"><span class="icon icon-cool" aria-hidden="true"></span><span>Cooling</span></button>
+          <button type="button" data-seat-action="fan" aria-controls="panel-seat" aria-expanded="false"><span class="icon icon-fan" aria-hidden="true"></span><span>Fan</span></button>
+          <button type="button" data-seat-action="table" aria-pressed="false"><span class="icon icon-table" aria-hidden="true"></span><span>Table</span></button>
+        </div>
+        <button type="button" id="trip-button" class="trip-button">Start</button>
+        <div class="seat-controls" data-seat="right" role="group" aria-label="Right passenger">
+          <div class="setpoint">
+            <button type="button" data-temp="1" aria-label="Raise right temperature"><span aria-hidden="true">⌃</span></button>
+            <output class="temperature" aria-label="Right temperature setpoint">75</output><small>°F</small>
+            <button type="button" data-temp="-1" aria-label="Lower right temperature"><span aria-hidden="true">⌄</span></button>
+          </div>
+          <button type="button" data-seat-action="cooling" aria-pressed="false"><span class="icon icon-cool" aria-hidden="true"></span><span>Cooling</span></button>
+          <button type="button" data-seat-action="fan" aria-controls="panel-seat" aria-expanded="false"><span class="icon icon-fan" aria-hidden="true"></span><span>Fan</span></button>
+          <button type="button" data-seat-action="table" aria-pressed="false"><span class="icon icon-table" aria-hidden="true"></span><span>Table</span></button>
+        </div>
+      </div>
+      <p id="cabin-status" class="sr-only" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

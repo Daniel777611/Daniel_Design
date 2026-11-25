@@ -661,6 +661,7 @@ export default function Project1() {
                 ref={processVideoSectionRef}
             >
                 <div className={styles.videoWrapper}>
+                    <a className={styles.cabinLink} href="/robotaxi.html">Try the cabin</a>
                     <div 
                         className={styles.videoContainer}
                         onMouseMove={handleVideoMouseMove}
