@@ -50,7 +50,7 @@ export default function HomePage() {
 
                             <Link href="/ux_design/projects/xplow" aria-label="XPLOW cloud operations case study">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/ux_design/xplow/boards/01.webp" alt="XPLOW cloud operations case study" className={styles.galleryImage} width={1920} height={1080} />
+                                    <Image src="/projects/ux_design/xplow/boards/01.webp" alt="XPLOW cloud operations case study" className={styles.galleryImage} width={1920} height={1080} unoptimized />
                                 </div>
                             </Link>
 

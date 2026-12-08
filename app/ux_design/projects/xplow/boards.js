@@ -1,13 +1,13 @@
 export const boards = [
     {
         title: 'XPLOW cloud operations',
-        alt: 'XPLOW case cover featuring the MUROBOTIX cloud operations console.',
+        alt: 'The XPLOW field console over a white clay render of the Fieldwork orchard.',
         transcript: 'XPLOW is the MUROBOTIX cloud operations interface for managing work across agricultural fields and connected vehicles.',
     },
     {
         title: 'Project brief and operating context',
         alt: 'The XPLOW project brief and its relationship to field operations and the TracTouch in-cab interface.',
-        transcript: 'XPLOW lets an operator prepare a field task, select a connected vehicle, configure how it will work, and review the resulting operation. TracTouch receives the assigned task for confirmation and execution on the vehicle.',
+        transcript: 'XPLOW brings together field maps, fleet status, and operation reports. The original workflow design connects cloud task preparation to confirmation and execution in TracTouch.',
     },
     {
         title: 'Design overview',
@@ -17,7 +17,7 @@ export const boards = [
     {
         title: 'Information architecture',
         alt: 'A matrix of XPLOW screens beside the original cloud console information architecture.',
-        transcript: 'The Map identifies plots and provides context for Tasks. The task workflow links the selected plot to a vehicle from Fleet, working parameters, and route configuration. Operation Reports contain work path and speed views. Weather and Statistics provide operating context, while Notifications and User Management support awareness and administration. IoT Devices and Developer were also branches in the original planning scope.',
+        transcript: 'The information architecture connects Map, Tasks, Fleet, and Operation Reports. Reports show work progress and speed. Weather and Statistics provide operating context, while Notifications and User Management support awareness and administration. The original planning also included IoT Devices and Developer branches.',
     },
     {
         title: 'Field overview and selected job',
@@ -27,17 +27,17 @@ export const boards = [
     {
         title: 'Fleet and vehicle detail',
         alt: 'The full XPLOW fleet list alongside the full EELite T004 vehicle detail.',
-        transcript: 'Check tractor availability and battery across the fleet. Open EELite T004 to see its speed, job progress, PTO speed, and lift position.',
+        transcript: 'The fleet list shows vehicle status and battery levels where available. EELite T004 detail shows speed, work progress, PTO speed, hitch position, and hydraulic channels.',
     },
     {
-        title: 'Working overview and task entry',
-        alt: 'A field with no assigned task and the original XD dispatch prototype with a plot selected.',
-        transcript: 'Create Task starts an assignment from an unassigned field. The selected plot carries through as the location of the job.',
+        title: 'Field status and task entry',
+        alt: 'An unassigned plot with Create Task beside a plot with a completed pruning job.',
+        transcript: 'The unassigned plot shows Create Task. The completed plot shows the assigned vehicle, work type, progress, and duration, with View More to review the job.',
     },
     {
-        title: 'Dispatch settings',
-        alt: 'Original XPLOW prototype screens for scheduling a task, selecting a tractor, and setting work parameters.',
-        transcript: 'Choose a date and job type, select a connected and available tractor, and set the PTO, hydraulic settings, and maximum work speed.',
+        title: 'Fleet and operating context',
+        alt: 'The XPLOW fleet list, EELite T004 vehicle detail, and precipitation dashboard.',
+        transcript: 'The fleet list provides a view across vehicles. EELite T004 detail shows individual vehicle telemetry. The dashboard places fleet activity alongside AFS usage statistics, weather, and precipitation.',
     },
     {
         title: 'Operation reports and monitoring UX flow',
@@ -45,24 +45,24 @@ export const boards = [
         transcript: 'Choose a plot, review task status, open its operation report, inspect the recorded work path, and check operating speed along the route.',
     },
     {
-        title: 'Human–computer interaction flow: prepare a task',
-        alt: 'Decision flow from choosing a plot, time, and work type to assigning a connected vehicle and configuring its work parameters.',
-        transcript: 'The operator chooses a plot, time, and work type. The vehicle must be connected and unoccupied. The operator then enters PTO, hydraulic parameters, and maximum speed before choosing a route.',
+        title: 'From field map to task entry',
+        alt: 'The default XPLOW map and an unassigned plot with Create Task above the original task setup diagram.',
+        transcript: 'Select an unassigned field on the map to find Create Task. The original task setup diagram describes choosing a time and work type, checking that a vehicle is connected and unoccupied, and setting PTO, hydraulics, and maximum work speed.',
     },
     {
-        title: 'Human–computer interaction flow: configure the route',
-        alt: 'Branching flow for a generated route versus custom working rows, connections, and pass-through rows.',
-        transcript: 'If the operator uses a generated route, XPLOW presents the result for review. The custom route path lets the operator select working rows and specify connections and pass-through rows. Both branches lead to a route and parameter preview.',
+        title: 'Route design options',
+        alt: 'An unassigned field in XPLOW alongside the original route design diagram with generated and custom options.',
+        transcript: 'The final field map provides the context for the original route design. The diagram branches between a generated route and a custom route with working rows, connections, and pass-through rows. Both lead to a preview of the route and working parameters.',
     },
     {
-        title: 'Human–computer interaction flow: approve dispatch',
-        alt: 'The route preview and approval flow with success and failure branches at system validation.',
-        transcript: 'The operator inspects the route and operating parameters, then approves dispatch. XPLOW validates the request and displays success or failure. A successful dispatch makes the assignment available in TracTouch AFS.',
+        title: 'Recorded operation outcomes',
+        alt: 'Completed and Terminated XPLOW operation reports above the original dispatch validation diagram.',
+        transcript: 'The final reports show completed and terminated operations, including work type, finished area, duration, and row progress. The original dispatch validation diagram separately describes route review, approval, and the possible validation outcomes.',
     },
     {
-        title: 'Human–computer interaction flow: confirm work in TracTouch',
-        alt: 'The cloud assignment reaches the TracTouch AFS pending work view before confirmation, execution, monitoring, and reporting.',
-        transcript: 'The assignment appears in the vehicle’s TracTouch AFS pending-task or incomplete-job view. The operator validates and confirms it in the cab and starts work. XPLOW can then monitor the work and show its recorded path and speed in the operation report.',
+        title: 'Work history and performance',
+        alt: 'The XPLOW report list, recorded speed map, and analytics dashboard above the original AFS handoff diagram.',
+        transcript: 'The report list shows past operations. Open a report to examine recorded speeds by row, and use the dashboard to review aggregate work and fleet metrics. The original AFS handoff diagram describes how a cloud assignment reaches TracTouch for confirmation and execution.',
     },
     {
         title: 'Closing board',
