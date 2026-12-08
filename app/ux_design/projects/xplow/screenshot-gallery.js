@@ -1,89 +1,156 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import caseStyles from '../project1/project1.module.css';
+import { boards } from './boards';
 import styles from './xplow.module.css';
 
-const screens = [
-    ['Field map', 'Map of field boundaries and work areas.'],
-    ['Completed field task', 'Selected vineyard area with its completed task details.'],
-    ['Fleet overview', 'Vehicle cards showing availability and battery status.'],
-    ['Vehicle detail', 'EELite T004 status, equipment information, and operating metrics.'],
-    ['Operation reports', 'Operation history with completed task records.'],
-    ['Work path', 'Recorded route for a completed field operation.'],
-    ['Speed map', 'Recorded field route colored by operating speed.'],
-    ['Analytics dashboard', 'Fleet, weather, and temperature data in the operations dashboard.'],
-].map(([title, alt], index) => ({title, alt, src: `/projects/ux_design/xplow/${index + 1}.webp`}));
+const initialView = {scale: 1, x: 0, y: 0};
+const aspect = 16 / 9;
+const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
 
-const boards = [
-    ['Field monitoring', 'Select a field to see the assigned vehicle, task status, and progress on the map.'],
-    ['Fleet overview', 'Scan the fleet for availability, then open a vehicle to see its status and operating metrics.'],
-    ['Operation reports and work paths', 'Find an operation in the report list and inspect its recorded route through the field.'],
-    ['Speed and analytics', 'Review speed along the work route and check the dashboard for fleet and weather context.'],
-];
+function keepBoardInView(view, viewport) {
+    const width = viewport.clientWidth;
+    const height = viewport.clientHeight;
+    if (!width || !height) return view;
+
+    const imageWidth = Math.min(width, height * aspect) * view.scale;
+    const imageHeight = imageWidth / aspect;
+    const xLimit = Math.max(0, (imageWidth - width) / 2);
+    const yLimit = Math.max(0, (imageHeight - height) / 2);
+    const x = clamp(view.x, -xLimit, xLimit);
+    const y = clamp(view.y, -yLimit, yLimit);
+    return x === view.x && y === view.y ? view : {...view, x, y};
+}
 
 export default function ScreenshotGallery() {
     const dialog = useRef(null);
+    const stage = useRef(null);
+    const pan = useRef(null);
     const [activeIndex, setActiveIndex] = useState(0);
-    const active = screens[activeIndex];
+    const [view, setView] = useState(initialView);
+    const [isPanning, setIsPanning] = useState(false);
+    const active = boards[activeIndex];
 
-    function showScreen(index) {
+    const zoomBy = useCallback((factor, point) => {
+        const viewport = stage.current;
+        const rect = viewport.getBoundingClientRect();
+        const x = point ? point.clientX - rect.left - rect.width / 2 : 0;
+        const y = point ? point.clientY - rect.top - rect.height / 2 : 0;
+        setView(current => {
+            const scale = clamp(current.scale * factor, 1, 3);
+            if (scale === current.scale) return current;
+            const ratio = scale / current.scale;
+            return keepBoardInView({scale, x: x + (current.x - x) * ratio, y: y + (current.y - y) * ratio}, viewport);
+        });
+    }, []);
+
+    useEffect(() => {
+        const viewport = stage.current;
+        function wheel(event) {
+            event.preventDefault();
+            const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+            zoomBy(Math.exp(-event.deltaY * scale * .0015), event);
+        }
+        viewport.addEventListener('wheel', wheel, {passive: false});
+        const resize = new ResizeObserver(() => setView(current => keepBoardInView(current, viewport)));
+        resize.observe(viewport);
+        return () => {
+            viewport.removeEventListener('wheel', wheel);
+            resize.disconnect();
+        };
+    }, [zoomBy]);
+
+    function resetView() {
+        const viewport = stage.current;
+        const pointerId = pan.current?.id;
+        pan.current = null;
+        if (pointerId !== undefined && viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
+        setIsPanning(false);
+        setView(initialView);
+    }
+
+    function showBoard(index) {
+        resetView();
         setActiveIndex(index);
         dialog.current.showModal();
     }
 
-    function changeScreen(offset) {
-        setActiveIndex(index => (index + offset + screens.length) % screens.length);
+    function changeBoard(direction) {
+        const index = clamp(activeIndex + direction, 0, boards.length - 1);
+        if (index === activeIndex) return;
+        resetView();
+        setActiveIndex(index);
     }
 
     function handleKeyDown(event) {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+        const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+        if (!forward && !backward) return;
         event.preventDefault();
-        changeScreen(event.key === 'ArrowRight' ? 1 : -1);
+        changeBoard(forward ? 1 : -1);
+    }
+
+    function beginPan(event) {
+        if (view.scale <= 1 || !event.isPrimary || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pan.current = {id: event.pointerId, x: event.clientX, y: event.clientY, view};
+        setIsPanning(true);
+    }
+
+    function movePan(event) {
+        const start = pan.current;
+        if (start?.id !== event.pointerId) return;
+        setView(keepBoardInView({
+            scale: start.view.scale,
+            x: start.view.x + event.clientX - start.x,
+            y: start.view.y + event.clientY - start.y,
+        }, event.currentTarget));
+    }
+
+    function endPan(event) {
+        if (pan.current?.id !== event.pointerId) return;
+        pan.current = null;
+        setIsPanning(false);
     }
 
     return (
-        <section className={styles.screens} aria-labelledby="xplow-screens">
-            <h2 id="xplow-screens">XPLOW interface</h2>
-            {boards.map(([title, description], boardIndex) => {
-                const firstScreen = boardIndex * 2;
-                const headingId = `xplow-board-${boardIndex}`;
-                return (
-                    <article key={title} className={styles.board} aria-labelledby={headingId}>
-                        <div className={styles.boardHead}>
-                            <span className={styles.boardBrand}>MUROBOTIX</span>
-                            <h3 id={headingId}>{title}</h3>
-                            <p>{description}</p>
-                        </div>
-                        <div className={styles.screenPair}>
-                            {screens.slice(firstScreen, firstScreen + 2).map((screen, index) => (
-                                <figure key={screen.src} className={styles.screen}>
-                                    <button type="button" onClick={() => showScreen(firstScreen + index)} aria-label={`Enlarge ${screen.title}`}>
-                                        <Image src={screen.src} alt={screen.alt} width={2000} height={1200} unoptimized />
-                                    </button>
-                                    <figcaption>{screen.title}</figcaption>
-                                </figure>
-                            ))}
-                        </div>
-                    </article>
-                );
-            })}
+        <section className={caseStyles.imageGallerySection} aria-label="XPLOW case study boards">
+            {boards.map((board, index) => (
+                <figure key={board.src} className={caseStyles.imageContainer}>
+                    <h2 className={styles.visuallyHidden}>{board.title}</h2>
+                    <button type="button" className={styles.boardButton} onClick={() => showBoard(index)} aria-label={`Enlarge ${board.title}`}>
+                        <Image src={board.src} alt={board.alt} width={3840} height={2160} className={caseStyles.projectImage} loading={index === 0 ? 'eager' : 'lazy'} unoptimized />
+                    </button>
+                    <figcaption className={styles.visuallyHidden}>{board.transcript}</figcaption>
+                </figure>
+            ))}
 
-            <dialog ref={dialog} className={styles.dialog} aria-labelledby="xplow-screen-title" onKeyDown={handleKeyDown} onClick={event => {
-                if (event.target === event.currentTarget) dialog.current.close();
-            }}>
-                <div className={styles.dialogContent}>
-                    <div className={styles.dialogHeader}>
-                        <h3 id="xplow-screen-title" aria-live="polite">{active.title}</h3>
-                        <button type="button" onClick={() => dialog.current.close()}>Close</button>
+            <dialog ref={dialog} className={styles.viewer} aria-labelledby="xplow-board-title" onKeyDown={handleKeyDown} onClose={resetView}>
+                <header className={styles.viewerToolbar}>
+                    <h2 id="xplow-board-title" aria-live="polite">{active.title}</h2>
+                    <button type="button" onClick={() => dialog.current.close()}>Close</button>
+                </header>
+                <div ref={stage} className={styles.viewerStage} data-zoomed={view.scale > 1} data-panning={isPanning}
+                    onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan}
+                    onPointerCancel={endPan} onLostPointerCapture={endPan}>
+                    <Image src={active.src} alt={active.alt} width={3840} height={2160} unoptimized draggable={false}
+                        style={{transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`}} />
+                </div>
+                <div className={styles.viewerToolbar}>
+                    <div className={styles.viewerButtons} aria-label="Board navigation" role="group">
+                        <button type="button" onClick={() => changeBoard(-1)} disabled={activeIndex === 0}>Previous</button>
+                        <span>{activeIndex + 1} / {boards.length}</span>
+                        <button type="button" onClick={() => changeBoard(1)} disabled={activeIndex === boards.length - 1}>Next</button>
                     </div>
-                    <Image src={active.src} alt={active.alt} width={2000} height={1200} unoptimized />
-                    <div className={styles.dialogControls}>
-                        <button type="button" onClick={() => changeScreen(-1)}>Previous</button>
-                        <span>{activeIndex + 1} / {screens.length}</span>
-                        <button type="button" onClick={() => changeScreen(1)}>Next</button>
+                    <div className={styles.viewerButtons} aria-label="Zoom" role="group">
+                        <button type="button" onClick={() => zoomBy(1 / 1.25)} disabled={view.scale <= 1} aria-label="Zoom out">−</button>
+                        <button type="button" onClick={resetView} disabled={view.scale <= 1} aria-label="Reset zoom">{Math.round(view.scale * 100)}%</button>
+                        <button type="button" onClick={() => zoomBy(1.25)} disabled={view.scale >= 3} aria-label="Zoom in">+</button>
                     </div>
                 </div>
+                <p className={styles.visuallyHidden}>{active.transcript}</p>
             </dialog>
         </section>
     );

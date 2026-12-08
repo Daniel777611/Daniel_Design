@@ -27,39 +27,48 @@ export default function XplowPage() {
             </header>
 
             <main>
-                <figure className={styles.processVideo}>
-                    <video controls playsInline preload="metadata" poster="/projects/ux_design/xplow/promo.webp" aria-label="MUROBOTIX product film">
-                        <source src={promoUrl} type="video/mp4" />
-                        <a href={promoUrl}>Open the MUROBOTIX product film</a>
-                    </video>
-                    <figcaption>MUROBOTIX product film</figcaption>
-                </figure>
-
-                <section className={styles.hero} aria-labelledby="xplow-title">
-                    <div className={styles.heroArtwork}>
-                        <Image src="/projects/ux_design/xplow/cover.webp" alt="XPLOW field map with a pruning job and its progress panel open" fill sizes="(max-width: 1560px) 96vw, 1500px" />
-                    </div>
-                    <div className={styles.heroPlate}>
-                        <h1 id="xplow-title">XPLOW</h1>
-                        <p className={styles.subtitle}>Cloud operations for agricultural robotics</p>
-                        <p>XPLOW gives MUROBOTIX operators a view of field work, vehicle status, and operation reports. TracTouch is the companion interface inside the vehicle.</p>
+                <h1 className={styles.visuallyHidden}>XPLOW</h1>
+                <section className={caseStyles.processVideoSection} aria-label="MUROBOTIX product film">
+                    <div className={caseStyles.videoWrapper}>
+                        <div className={`${caseStyles.videoContainer} ${styles.videoContainer}`}>
+                            <video className={caseStyles.processVideo} controls playsInline preload="metadata" poster="/projects/ux_design/xplow/promo.webp" aria-label="MUROBOTIX product film">
+                                <source src={promoUrl} type="video/mp4" />
+                                <a href={promoUrl}>Open the MUROBOTIX product film</a>
+                            </video>
+                        </div>
                     </div>
                 </section>
 
                 <ScreenshotGallery />
 
-                <nav className={styles.related} aria-label="Related projects">
-                    <Link href="/ux_design/projects/project1">TracTouch <span aria-hidden="true">↗</span></Link>
-                    <Link href="/ux_design#project-gallery">UX Design <span aria-hidden="true">↗</span></Link>
-                    <Link href="/Interactive_design#project-gallery">Interactive Design <span aria-hidden="true">↗</span></Link>
+                <nav className={caseStyles.gallerySection} aria-label="Related projects">
+                    <div className={caseStyles.galleryContainer}>
+                        <div className={`${caseStyles.galleryGrid} ${styles.relatedGrid}`}>
+                            <Link href="/ux_design/projects/project1" className={caseStyles.galleryItem}>
+                                <Image src="/projects/ux_design/project1/1.jpg" alt="TracTouch in-cab interface case study" width={800} height={450} className={caseStyles.galleryImage} />
+                            </Link>
+                            <Link href="/Interactive_design#project-gallery" className={caseStyles.galleryItem}>
+                                <Image src="/projects/interactive_design/cover/1.jpg" alt="Interactive Design projects" width={800} height={450} className={caseStyles.galleryImage} />
+                            </Link>
+                        </div>
+                    </div>
                 </nav>
+
+                <div className={caseStyles.sectionSeparator} aria-hidden="true">
+                    <div className={caseStyles.sectionSeparatorline} />
+                </div>
+
+                <div className={caseStyles.comeBack}>
+                    <Link href="/">
+                        <Image src="/image/logo/headlogo.png" alt="Daniel Design" width={160} height={40} className={caseStyles.comeBackTitle} />
+                    </Link>
+                </div>
             </main>
 
-            <footer className={styles.footer}>
-                <Link href="/">
-                    <Image src="/image/logo/headlogo.png" alt="Daniel Design" width={160} height={40} />
-                </Link>
-                <Link href="/Contact">Contact</Link>
+            <footer className={caseStyles.footer}>
+                <div className={caseStyles.footerCenter}>
+                    <Link href="/Contact" className={`${caseStyles.contactButton} ${styles.contactLink}`}>Contact</Link>
+                </div>
             </footer>
         </div>
     );
