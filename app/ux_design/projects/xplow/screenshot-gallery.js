@@ -26,8 +26,10 @@ function keepBoardInView(view, viewport) {
 
 export default function ScreenshotGallery() {
     const dialog = useRef(null);
+    const title = useRef(null);
     const stage = useRef(null);
     const pan = useRef(null);
+    const opener = useRef(null);
     const [activeIndex, setActiveIndex] = useState(0);
     const [view, setView] = useState(initialView);
     const [isPanning, setIsPanning] = useState(false);
@@ -71,10 +73,21 @@ export default function ScreenshotGallery() {
         setView(initialView);
     }
 
-    function showBoard(index) {
+    function showBoard(index, button) {
+        opener.current = {button, x: window.scrollX, y: window.scrollY};
         resetView();
         setActiveIndex(index);
         dialog.current.showModal();
+        title.current.focus({preventScroll: true});
+    }
+
+    function closeViewer() {
+        resetView();
+        const previous = opener.current;
+        opener.current = null;
+        if (!previous) return;
+        previous.button.focus({preventScroll: true});
+        window.scrollTo({left: previous.x, top: previous.y, behavior: 'instant'});
     }
 
     function changeBoard(direction) {
@@ -118,24 +131,24 @@ export default function ScreenshotGallery() {
     return (
         <section className={caseStyles.imageGallerySection} aria-label="XPLOW case study boards">
             {boards.map((board, index) => (
-                <figure key={board.src} className={caseStyles.imageContainer}>
+                <figure key={board.id} id={board.id} className={caseStyles.imageContainer}>
                     <h2 className={styles.visuallyHidden}>{board.title}</h2>
-                    <button type="button" className={styles.boardButton} onClick={() => showBoard(index)} aria-label={`Enlarge ${board.title}`}>
+                    <button type="button" className={styles.boardButton} onClick={event => showBoard(index, event.currentTarget)} aria-label={`Enlarge ${board.title}`}>
                         <Image src={board.src} alt={board.alt} width={3840} height={2160} className={caseStyles.projectImage} loading={index === 0 ? 'eager' : 'lazy'} unoptimized />
                     </button>
                     <figcaption className={styles.visuallyHidden}>{board.transcript}</figcaption>
                 </figure>
             ))}
 
-            <dialog ref={dialog} className={styles.viewer} aria-labelledby="xplow-board-title" onKeyDown={handleKeyDown} onClose={resetView}>
+            <dialog ref={dialog} className={styles.viewer} aria-labelledby="xplow-board-title" aria-describedby="xplow-board-description" onKeyDown={handleKeyDown} onClose={closeViewer}>
                 <header className={styles.viewerToolbar}>
-                    <h2 id="xplow-board-title" aria-live="polite">{active.title}</h2>
+                    <h2 ref={title} id="xplow-board-title" tabIndex={-1} aria-live="polite">{active.title}</h2>
                     <button type="button" onClick={() => dialog.current.close()}>Close</button>
                 </header>
                 <div ref={stage} className={styles.viewerStage} data-zoomed={view.scale > 1} data-panning={isPanning}
                     onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan}
                     onPointerCancel={endPan} onLostPointerCapture={endPan}>
-                    <Image src={active.src} alt={active.alt} width={3840} height={2160} unoptimized draggable={false}
+                    <Image key={active.src} src={active.src} alt={active.alt} width={3840} height={2160} unoptimized draggable={false}
                         style={{transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`}} />
                 </div>
                 <div className={styles.viewerToolbar}>
@@ -150,7 +163,7 @@ export default function ScreenshotGallery() {
                         <button type="button" onClick={() => zoomBy(1.25)} disabled={view.scale >= 3} aria-label="Zoom in">+</button>
                     </div>
                 </div>
-                <p className={styles.visuallyHidden}>{active.transcript}</p>
+                <p id="xplow-board-description" className={styles.viewerDescription}>{active.transcript}</p>
             </dialog>
         </section>
     );

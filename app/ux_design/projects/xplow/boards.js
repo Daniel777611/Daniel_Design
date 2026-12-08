@@ -11,8 +11,8 @@ export const boards = [
     },
     {
         title: 'Design overview',
-        alt: 'Original XPLOW screens demonstrating the field map and fleet, report, and analytics views.',
-        transcript: 'The field map provides the geographic context for work. Fleet detail identifies the connected equipment, and operation reports and statistics let the operator review completed work.',
+        alt: 'Complete XPLOW field map and operations dashboard displayed side by side.',
+        transcript: 'The field map shows where jobs are taking place. The dashboard shows fleet activity, work metrics, and weather.',
     },
     {
         title: 'Information architecture',
@@ -20,23 +20,23 @@ export const boards = [
         transcript: 'The Map identifies plots and provides context for Tasks. The task workflow links the selected plot to a vehicle from Fleet, working parameters, and route configuration. Operation Reports contain work path and speed views. Weather and Statistics provide operating context, while Notifications and User Management support awareness and administration. IoT Devices and Developer were also branches in the original planning scope.',
     },
     {
-        title: 'Field monitoring and task definition',
-        alt: 'XPLOW field overview and the selected plot with its task details open.',
-        transcript: 'Start from the field map, open the relevant plot, then set the task time and type. Plot context and task status stay visible while an operator reviews the work.',
+        title: 'Field overview and selected job',
+        alt: 'The complete XPLOW field map alongside the same map with the selected plot details open.',
+        transcript: 'Choose a plot to view its assigned vehicle, job type, and progress while keeping the surrounding fields visible.',
     },
     {
         title: 'Fleet and vehicle detail',
-        alt: 'The XPLOW fleet list with status and battery indicators, alongside the EELite T004 vehicle detail.',
-        transcript: 'Review connected tractors, their battery readings, and work states. Open a vehicle to see its telemetry and equipment information.',
+        alt: 'The full XPLOW fleet list alongside the full EELite T004 vehicle detail.',
+        transcript: 'Check tractor availability and battery across the fleet. Open EELite T004 to see its speed, job progress, PTO speed, and lift position.',
     },
     {
         title: 'Working overview and task entry',
-        alt: 'The field map and its selected-field overlay with a Create Task action.',
-        transcript: 'Task creation starts with a selected plot. XPLOW carries that field context into the dispatch workflow.',
+        alt: 'A field with no assigned task and the original XD dispatch prototype with a plot selected.',
+        transcript: 'Create Task starts an assignment from an unassigned field. The selected plot carries through as the location of the job.',
     },
     {
         title: 'Dispatch settings',
-        alt: 'XPLOW task scheduling, connected fleet, vehicle selection, and operation parameters.',
+        alt: 'Original XPLOW prototype screens for scheduling a task, selecting a tractor, and setting work parameters.',
         transcript: 'Choose a date and job type, select a connected and available tractor, and set the PTO, hydraulic settings, and maximum work speed.',
     },
     {
@@ -71,5 +71,6 @@ export const boards = [
     },
 ].map((board, index) => ({
     ...board,
+    id: `board-${String(index + 1).padStart(2, '0')}`,
     src: `/projects/ux_design/xplow/boards/${String(index + 1).padStart(2, '0')}.webp`,
 }));
