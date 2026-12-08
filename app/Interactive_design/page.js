@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import styles from './Interactive_design.module.css';
+import xplowStyles from '../ux_design/projects/xplow/xplow.module.css';
 import Image from 'next/image';
 
 
@@ -52,6 +53,13 @@ export default function HomePage() {
                                 <div className={styles.galleryItem}>
                                     <Image src="/projects/interactive_design/project2/1.jpg" alt="Project 2 Cover" className={styles.galleryImage} width={800} height={600}/>
                                      {/*<h3 className={styles.galleryItemTitle}>Project 2</h3>*/}
+                                </div>
+                            </Link>
+
+                            <Link href="/ux_design/projects/xplow" aria-label="XPLOW cloud operations case study">
+                                <div className={styles.galleryItem}>
+                                    <Image src="/projects/ux_design/xplow/cover.webp" alt="XPLOW field map and task status" className={styles.galleryImage} width={2000} height={1125} />
+                                    <span className={xplowStyles.coverTitle} aria-hidden="true">XPLOW</span>
                                 </div>
                             </Link>
 
