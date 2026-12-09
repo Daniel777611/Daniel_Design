@@ -16,8 +16,8 @@ export const boards = [
     },
     {
         title: 'Information architecture',
-        alt: 'A matrix of XPLOW screens beside the original cloud console information architecture.',
-        transcript: 'The information architecture connects Map, Tasks, Fleet, and Operation Reports. Reports show work progress and speed. Weather and Statistics provide operating context, while Notifications and User Management support awareness and administration. The original planning also included IoT Devices and Developer branches.',
+        alt: 'The XPLOW field map alongside a diagram of the cloud console information architecture.',
+        transcript: 'The map is the starting point for finding plots. The architecture diagram shows how field tasks connect to the fleet, operation reports, weather, statistics, and administration.',
     },
     {
         title: 'Field overview and selected job',
@@ -35,9 +35,9 @@ export const boards = [
         transcript: 'Each green selection identifies the parcel in its adjacent panel. Unassigned Zone 010 offers Create Task. Zone 110 shows the completed pruning job and offers View More to review it.',
     },
     {
-        title: 'Fleet and operating context',
-        alt: 'The XPLOW fleet list and EELite T004 detail, with the precipitation dashboard shown as a separate view.',
-        transcript: 'Open EELite T004 from the fleet list to move from fleet status to one machine’s telemetry. The separate dashboard combines usage, weather, and precipitation to provide context for field operations.',
+        title: 'Weather and operating context',
+        alt: 'The XPLOW statistics dashboard showing AFS Area and Temperature, then AFS Duration and Precipitation.',
+        transcript: 'Select Duration and Precipitation to compare operating time with rainfall. The statistics dashboard keeps fleet activity and the forecast in view while you plan work.',
     },
     {
         title: 'Operation reports and monitoring UX flow',
@@ -61,8 +61,8 @@ export const boards = [
     },
     {
         title: 'Work history and performance',
-        alt: 'The first entry in the XPLOW report list and its row-level Speed view, with the analytics dashboard shown separately.',
-        transcript: 'Select the first row in the report list to open that operation, then choose Speed to locate slower sections of its recorded path. The separate dashboard summarizes activity across the fleet and supports a wider review of operating performance.',
+        alt: 'The XPLOW operation report list beside the row-level Speed view for the first listed job.',
+        transcript: 'Open the first report and select Speed. The color-coded path helps an operator locate slower sections within the same operation.',
     },
     {
         title: 'Closing board',
