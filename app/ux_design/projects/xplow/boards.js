@@ -1,8 +1,8 @@
 export const boards = [
     {
         title: 'XPLOW cloud operations',
-        alt: 'The XPLOW field console over a white clay render of the Fieldwork orchard with a fading green tractor trail.',
-        transcript: 'XPLOW is the MUROBOTIX cloud operations interface for managing work across agricultural fields and connected vehicles.',
+        alt: 'The XPLOW field console showing a green selected parcel and its job status, over a white clay render of the Fieldwork orchard.',
+        transcript: 'XPLOW is the MUROBOTIX cloud operations interface for managing work across fields and connected vehicles. The cover shows how a green parcel highlight connects the selected field to its job details.',
     },
     {
         title: 'Project brief and operating context',
@@ -21,8 +21,8 @@ export const boards = [
     },
     {
         title: 'Field overview and selected job',
-        alt: 'The XPLOW field map and the job status card opened by selecting Zone 110.',
-        transcript: 'Select Zone 110 on the map to see its assigned vehicle, work type, and progress. Keeping adjacent plots in view lets an operator check the job without losing their place on the map.',
+        alt: 'The XPLOW map overview beside a closer map view with Zone 110 highlighted in green and its completed job details open.',
+        transcript: 'The sequence moves from the field overview to a closer view of Zone 110. Its green selection identifies the parcel described by the card, which shows the assigned vehicle, work type, and completed job status.',
     },
     {
         title: 'Fleet and vehicle detail',
@@ -31,8 +31,8 @@ export const boards = [
     },
     {
         title: 'Field status and task entry',
-        alt: 'Two field status cards showing Create Task for unassigned Zone 010 and View More for a completed pruning job in Zone 110.',
-        transcript: 'The two zones offer actions appropriate to their status. Zone 010 shows Create Task because no job is assigned. Zone 110 shows the completed job and View More to review its details.',
+        alt: 'Two closer XPLOW map views with green selections matching their panels, unassigned Zone 010 and completed Zone 110.',
+        transcript: 'Each green selection identifies the parcel in its adjacent panel. Unassigned Zone 010 offers Create Task. Zone 110 shows the completed pruning job and offers View More to review it.',
     },
     {
         title: 'Fleet and operating context',
@@ -46,13 +46,13 @@ export const boards = [
     },
     {
         title: 'From field map to task entry',
-        alt: 'The default XPLOW map and the Zone 010 panel with Create Task, above a diagram of the task planning flow.',
-        transcript: 'Select unassigned Zone 010 to open its field panel and find Create Task. The planning diagram highlights the map, field selection, and task entry. The later steps cover timing, work type, vehicle settings, and route review.',
+        alt: 'The XPLOW map overview and a closer view with unassigned Zone 010 highlighted in green, its Create Task panel open, and a task planning diagram below.',
+        transcript: 'The map sequence shows a closer view of unassigned Zone 010, highlighted in green to match its Create Task panel. The planning diagram follows field selection and task entry with timing, work type, vehicle settings, and route review.',
     },
     {
         title: 'Route design options',
-        alt: 'The Zone 010 field panel with Create Task beside explanations of generated and custom routes, above the assignment planning flow.',
-        transcript: 'The Zone 010 panel shows where task planning begins. The route design documents two options. Review a generated route or specify working rows, connections, and pass-through rows. Both options lead to a preview for checking the route and work settings.',
+        alt: 'Unassigned Zone 010 highlighted in green beside its Create Task panel and a diagram of generated and custom route options.',
+        transcript: 'The green selection identifies unassigned Zone 010, where the field panel offers Create Task. The planning diagram documents a generated route and a custom route with working rows, connections, and pass-through rows. Both lead to a preview of the route and working settings.',
     },
     {
         title: 'Recorded operation outcomes',
