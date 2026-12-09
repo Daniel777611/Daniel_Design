@@ -1,7 +1,7 @@
 export const boards = [
     {
         title: 'XPLOW cloud operations',
-        alt: 'The XPLOW field console over a white clay render of the Fieldwork orchard.',
+        alt: 'The XPLOW field console over a white clay render of the Fieldwork orchard with a fading green tractor trail.',
         transcript: 'XPLOW is the MUROBOTIX cloud operations interface for managing work across agricultural fields and connected vehicles.',
     },
     {
