@@ -124,6 +124,10 @@ export default function XplowDemo() {
     }, [expandedStage]);
 
     useEffect(() => {
+        if (ready) runtimeRef.current?.api?.frameTablet?.(tabletOpen);
+    }, [ready, tabletOpen]);
+
+    useEffect(() => {
         let mounted = true;
         let timer;
         let observer;
@@ -380,7 +384,7 @@ export default function XplowDemo() {
                         </header>
                         <div className={styles.demoViewport} ref={screenRef} data-enlarged={enlarged}>
                             <div className={styles.demoScreen}>
-                                {!ready && <img src={`${demoFolder}/map-preview.png`} className={styles.demoPoster} width="2000" height="1200" alt="XPLOW field map" />}
+                                {!ready && <img src={`${demoFolder}/frames/11-2.live.svg`} className={styles.demoPoster} width="2000" height="1200" alt="XPLOW field map" />}
                                 <canvas ref={canvasRef} width="2000" height="1200" aria-label={`XPLOW · ${frameTitles[frame]}`} />
                                 {controls.map(control => (
                                     <button key={`${control.action}-${control.value}-${control.left}-${control.top}`}

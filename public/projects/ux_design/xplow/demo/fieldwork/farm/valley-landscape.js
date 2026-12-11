@@ -381,13 +381,31 @@ function addValleyScenery(group,bounds,profile) {
   group.add(foliage,trunks,boulders);
 }
 
-export function createValleyLandscape(scene,{bounds,overviewCenter,nearParcels}) {
+export function createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects}) {
   const roadZ = nearParcels+8;
   const scenery = new THREE.Group();
   scenery.name = 'River-valley landscape';
   const profile = valleyProfile(bounds,overviewCenter,roadZ);
-  const ground = makeGround(bounds,overviewCenter,profile);
-  scenery.add(ground,makeRiver(overviewCenter,profile),makeRoad(bounds,profile));
+  let ground = makeGround(bounds,overviewCenter,profile);
+  let river = makeRiver(overviewCenter,profile);
+  if (nativeObjects) {
+    nativeObjects.Terrain.traverse(node=>{
+      if (!node.isMesh) return;
+      node.material = ground.material;
+      node.receiveShadow = true;
+    });
+    nativeObjects.River.traverse(node=>{
+      if (!node.isMesh) return;
+      node.material = river.material;
+      node.onBeforeRender = river.onBeforeRender;
+    });
+    nativeObjects.Road.traverse(node=>{ if (node.isMesh) node.receiveShadow = true; });
+    ground.geometry.dispose();
+    river.geometry.dispose();
+    ground = nativeObjects.Terrain;
+    river = nativeObjects.River;
+  }
+  scenery.add(ground,river,nativeObjects?.Road ?? makeRoad(bounds,profile));
   addValleyScenery(scenery,bounds,profile);
   scene.add(scenery);
   return {

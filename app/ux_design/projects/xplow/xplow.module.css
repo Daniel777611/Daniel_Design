@@ -92,10 +92,10 @@ div.videoContainer {
 .floatingTablet {
     position: absolute;
     z-index: 2;
-    left: 50%;
+    left: 63%;
     top: 50%;
-    width: min(63vw, 58.75rem, 110vh);
-    width: min(63vw, 58.75rem, 110svh);
+    width: min(55vw, 58.75rem, 110vh);
+    width: min(55vw, 58.75rem, 110svh);
     max-width: calc(100% - 1.5rem);
     max-height: calc(100% - 1.5rem);
     transform: translate(-50%, -50%);
@@ -369,6 +369,7 @@ div.videoContainer {
 
 @media (max-width: 720px) {
     .floatingTablet {
+        left: 50%;
         width: min(calc(100% - 1.5rem), 110vh);
         width: min(calc(100% - 1.5rem), 110svh);
     }

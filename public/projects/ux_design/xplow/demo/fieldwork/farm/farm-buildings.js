@@ -1,6 +1,20 @@
 import * as THREE from 'three';
 
-export function addFarmBuildings(scene, yard, roadZ, gravel) {
+const garage = {x:-8.5,z:3.6,w:15,d:11,h:4.7};
+const office = {x:8.65,z:-5.5,w:11,d:7,h:3.15};
+const farmhouse = {x:10.2,z:7.35,w:11.7,d:8.2,h:4.18};
+
+export function addFarmBuildings(scene, yard, roadZ, gravel, nativeBuildings) {
+  const blocks = [garage,office,farmhouse].map(({x,z,w,d})=>({x:yard.x+x,z:yard.z+z,halfWidth:w/2,halfDepth:d/2}));
+  if (nativeBuildings) {
+    nativeBuildings.traverse(mesh=>{
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    });
+    scene.add(nativeBuildings);
+    return blocks;
+  }
   const group = new THREE.Group();
   group.name = 'Farm service yard, garages, office and farmhouse';
   group.position.set(yard.x, yard.y, yard.z);
@@ -30,7 +44,6 @@ export function addFarmBuildings(scene, yard, roadZ, gravel) {
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const boxes = new Map();
-  const blocks = [];
   function box(type, x, y, z, w, h, d) {
     if (!boxes.has(type)) boxes.set(type, []);
     boxes.get(type).push({x,y,z,w,h,d});
@@ -83,7 +96,6 @@ export function addFarmBuildings(scene, yard, roadZ, gravel) {
       box(roofTrim,x,eaves-.01,z+side*(d/2+.41),w+.84,.16,.22);
     }
     box(roofTrim,x,eaves+rise+.065,z,w+.92,.14,.24);
-    blocks.push({x:yard.x+x,z:yard.z+z,halfWidth:w/2,halfDepth:d/2});
   }
 
   function pane(x,y,z,w,h) {
@@ -121,7 +133,6 @@ export function addFarmBuildings(scene, yard, roadZ, gravel) {
   slab(gravelTint,yard.width-.8,yard.depth-.6,0,0,.035,8);
   slab(concrete,16.8,4,-8.5,-4.1,.047);
 
-  const garage = {x:-8.5,z:3.6,w:15,d:11,h:4.7};
   shell(garage.x,garage.z,garage.w,garage.d,garage.h,1.56,siding,workshopRoof);
   const garageFront = garage.z-garage.d/2;
   for (let x = garage.x-7.1; x <= garage.x+7.3; x += .44) {
@@ -137,7 +148,7 @@ export function addFarmBuildings(scene, yard, roadZ, gravel) {
   }
   label('EQUIPMENT GARAGE',garage.x,4.37,garageFront-.13,4.45);
 
-  shell(8.65,-5.5,11,7,3.15,1.13,timber,workshopRoof);
+  shell(office.x,office.z,office.w,office.d,office.h,1.13,timber,workshopRoof);
   const officeFront = -9;
   slab(concrete,11.4,1.65,8.65,-9.78,.075);
   pane(5.75,1.93,officeFront-.02,1.9,1.22);
@@ -148,7 +159,7 @@ export function addFarmBuildings(scene, yard, roadZ, gravel) {
   box(workshopRoof,8.65,2.63,officeFront-.45,4.2,.14,1.1);
   label('FARM OFFICE',8.65,2.95,officeFront-.11,2.85);
 
-  shell(10.2,7.35,11.7,8.2,4.18,1.66,whitewash,houseRoof);
+  shell(farmhouse.x,farmhouse.z,farmhouse.w,farmhouse.d,farmhouse.h,1.66,whitewash,houseRoof);
   const houseFront = 3.25;
   pane(6.65,1.85,houseFront-.04,1.5,1.36);
   pane(13.5,1.85,houseFront-.04,1.5,1.36);

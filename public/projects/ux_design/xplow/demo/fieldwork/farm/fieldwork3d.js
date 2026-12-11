@@ -7,6 +7,7 @@ import { createPortfolioTablet } from './portfolio-tablet.js';
 import { parcelLayout, parcelLabels, zoneIds } from '../../parcel-layout.mjs';
 import { cabOperationalReadouts } from './hmi-paint.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
 import { setupFarmXR } from './xr3d.js';
 import { buildAfsRoute, continueFleetPreview, createFleetPreview, distanceForWork, sampleAfsRoute,
   sampleTurnaround, turnaroundLength } from './fleet-preview.js';
@@ -72,6 +73,7 @@ let xrCabEyeHeight=walkingEye;
 const xrDrive={forward:0,turn:0};
 let viewMode='product';
 let followingVehicle=false;
+let frameForTablet=false;
 const followDelta=new THREE.Vector3();
 let nativeProduct;
 const routeVisuals=new Map();
@@ -200,7 +202,29 @@ function tabletMesh() {
   return {unit,surface};
 }
 
-export function init(productStream, {initialView='product'} = {}) {
+async function loadPackagedValley() {
+  try {
+    const asset = new URL('../assets/farm/xplow-unreal-valley.glb',import.meta.url);
+    const {scene:packed} = await new GLTFLoader().loadAsync(asset.href);
+    packed.updateMatrixWorld(true);
+    const roles = {};
+    for (const role of ['Terrain','River','Road','Buildings']) {
+      const node = packed.getObjectByName('XPLOW_'+role);
+      if (!node) throw new Error(`The Unreal farm package is missing ${role}.`);
+      const mesh = node.clone(true);
+      node.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
+      roles[role] = mesh;
+    }
+    viewport.dataset.sceneSource='unreal-export';
+    return roles;
+  } catch (error) {
+    console.warn('Unreal farm assets could not be loaded. Loading the equivalent local environment.',error);
+    viewport.dataset.sceneSource='local-geometry';
+    return undefined;
+  }
+}
+
+export async function init(productStream, {initialView='product'} = {}) {
   nativeProduct = productStream;
   renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -223,7 +247,7 @@ export function init(productStream, {initialView='product'} = {}) {
   orbit.maxDistance=28;
   orbit.enablePan=true;
   scene.add(camera);
-  world = createFarmWorld(scene);
+  world = createFarmWorld(scene, await loadPackagedValley());
   const shadowCanvas=document.createElement('canvas');
   shadowCanvas.width=shadowCanvas.height=64;
   const shadowCtx=shadowCanvas.getContext('2d');
@@ -247,6 +271,7 @@ export function init(productStream, {initialView='product'} = {}) {
     renderer.setPixelRatio(Math.min(devicePixelRatio*1.18,2,Math.sqrt(2600000/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect = w/h;
+    updateCameraFraming();
     camera.updateProjectionMatrix();
     if(rigs.size && viewMode==='farm' && !tabletOpen && !followingVehicle) fitFarmOverview();
 
@@ -265,7 +290,10 @@ export function init(productStream, {initialView='product'} = {}) {
     const moved=animate(dt);
     if(viewMode!=='product') {
       xr?.update(dt);
-      if (!renderer.xr.isPresenting) updateCameraNearPlane();
+      if (!renderer.xr.isPresenting) {
+        updateCameraFraming();
+        updateCameraNearPlane();
+      }
       camera.getWorldPosition(desiredPosition);
       const lightingMoved=world.updateLightFocus(!mounted&&viewMode!=='walk'?orbit.target:desiredPosition);
       if((moved||lightingMoved)&&now-lastShadow>60) {
@@ -367,6 +395,10 @@ export function init(productStream, {initialView='product'} = {}) {
         orbit.update();
         updateCameraNearPlane();
       },
+      frameTablet(open) {
+        frameForTablet=Boolean(open);
+        updateCameraFraming();
+      },
     };
     window.dispatchEvent(new Event('fieldwork-ready'));
   }).catch(error=>{
@@ -425,6 +457,13 @@ function updateCameraNearPlane(overview = viewMode==='farm' && !mounted) {
   const near = overview ? Math.max(.035,camera.position.distanceTo(orbit.target)*.008) : .035;
   if (Math.abs(near-camera.near)<.025) return;
   camera.near=near;
+  camera.updateProjectionMatrix();
+}
+
+function updateCameraFraming() {
+  const shift = frameForTablet && viewMode==='farm' && viewport.clientWidth>720 ? clamp((camera.aspect-1.10)*14,0,11.7) : 0;
+  if (camera.filmOffset === shift) return;
+  camera.filmOffset=shift;
   camera.updateProjectionMatrix();
 }
 

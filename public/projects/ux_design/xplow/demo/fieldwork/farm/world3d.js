@@ -316,12 +316,12 @@ function makeFieldSurface(plot, landTexture, index) {
   return new THREE.Mesh(geometry,material);
 }
 
-function addLandscape(scene) {
+function addLandscape(scene, nativeObjects) {
   const soil = loadFieldTextures('soil');
   const meadow = loadFieldTextures('meadow');
   const nearParcels = Math.max(...mapCorners.map(point=>point.z));
-  const valley = createValleyLandscape(scene,{bounds,overviewCenter,nearParcels});
-  const buildings = addFarmBuildings(scene,valley.serviceYard,valley.roadZ,soil);
+  const valley = createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects});
+  const buildings = addFarmBuildings(scene,valley.serviceYard,valley.roadZ,soil,nativeObjects?.Buildings);
 
   const cue = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 25), new THREE.MeshBasicMaterial({
     color: 0x78bc90, map: fadeTexture(), transparent: true, depthWrite: false,
@@ -549,9 +549,9 @@ function addFieldEntries(scene) {
   }
 }
 
-export function createFarmWorld(scene) {
+export function createFarmWorld(scene, nativeObjects) {
   const lighting = addLighting(scene);
-  const {beds,buildings,heightAt,...landscape} = addLandscape(scene);
+  const {beds,buildings,heightAt,...landscape} = addLandscape(scene,nativeObjects);
   const orchard = addOrchard(scene);
   addFieldEntries(scene);
   const empty = new THREE.Color(0xd3bb9e);
