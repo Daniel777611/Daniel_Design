@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import XplowDemo from './xplow-demo';
 import ScreenshotGallery from './screenshot-gallery';
 import caseStyles from '../project1/project1.module.css';
 import styles from './xplow.module.css';
@@ -27,7 +28,7 @@ export default function XplowPage() {
             </header>
 
             <main>
-                <h1 className={styles.visuallyHidden}>XPLOW</h1>
+                <XplowDemo />
                 <section className={caseStyles.processVideoSection} aria-label="MUROBOTIX product film">
                     <div className={caseStyles.videoWrapper}>
                         <div className={`${caseStyles.videoContainer} ${styles.videoContainer}`}>
