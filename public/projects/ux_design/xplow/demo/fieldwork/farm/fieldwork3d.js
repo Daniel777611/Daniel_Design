@@ -204,7 +204,7 @@ export function init(productStream, {initialView='product'} = {}) {
   nativeProduct = productStream;
   renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -262,6 +262,7 @@ export function init(productStream, {initialView='product'} = {}) {
     const moved=animate(dt);
     if(viewMode!=='product') {
       xr?.update(dt);
+      if (!renderer.xr.isPresenting) updateCameraNearPlane();
       camera.getWorldPosition(desiredPosition);
       const lightingMoved=world.updateLightFocus(!mounted&&viewMode!=='walk'?orbit.target:desiredPosition);
       if((moved||lightingMoved)&&now-lastShadow>60) {
@@ -271,7 +272,14 @@ export function init(productStream, {initialView='product'} = {}) {
       renderer.render(scene,camera);
     }
   });
-  return loadVehicleFactory(renderer,world).then(createVehicle=>{
+  const vehicleFactory = loadVehicleFactory(renderer,world,{studioEnvironment:Boolean($('product-studio'))});
+  camera.fov=55;
+  fitFarmOverview();
+  camera.updateProjectionMatrix();
+  orbit.update();
+  world.updateLightFocus(orbit.target);
+  renderer.render(scene,camera);
+  return vehicleFactory.then(createVehicle=>{
     state.fleet.forEach((v,i)=>placeRig(v.id,createVehicle(),startPositions[i]));
     positionPreviewFleet();
     renderer.shadowMap.needsUpdate=true;
@@ -310,7 +318,7 @@ export function init(productStream, {initialView='product'} = {}) {
       onExit:()=>{document.body.classList.remove('immersive');setView('farm');},
       floorHeight:(x,z)=>world.groundHeight(x,z),
       allowSnapTurn:()=>!mounted,
-      canMove:(x,z)=>x>world.bounds.minX&&x<world.bounds.maxX&&z>world.bounds.minZ&&z<world.bounds.maxZ,
+      canMove:(x,z)=>x>world.bounds.minX&&x<world.bounds.maxX&&z>world.bounds.minZ&&z<world.bounds.maxZ&&world.canAccess(x,z,.33),
       onStatus:(text,{state})=>{
         $('enter-vr').hidden=!['ready','presenting'].includes(state);
         if(state==='error') report(/[\p{Script=Han}]/u.test(text) ? 'Unable to open the VR session. Check headset and browser permissions.' : text);
@@ -376,9 +384,12 @@ function validPortfolioControl(action,value) {
 
 function fitFarmOverview() {
   const points=parcelLayout.flatMap(parcel=>parcel.polygon);
-  const center=world.overviewCenter??{x:0,z:-199};
-  const target=orbit.target.set(center.x,0,center.z);
-  const direction=new THREE.Vector3(.69,.72,.31).normalize();
+  const center=world.overviewCenter;
+  const yard=world.serviceYard;
+  points.push({x:yard.x+yard.width/2,z:yard.z+yard.depth/2});
+  if (camera.aspect>1.15) points.push({x:world.bounds.minX-67,z:center.z-12});
+  const target=orbit.target.set(center.x-(camera.aspect>1.15?23:0),9,center.z+13);
+  const direction=new THREE.Vector3(.65,.42,.63).normalize();
   camera.position.copy(target).add(direction);
   camera.lookAt(target);
   const inverse=camera.quaternion.clone().invert();
@@ -391,6 +402,16 @@ function fitFarmOverview() {
   }
   orbit.maxDistance=Math.max(220,distance*1.35);
   camera.position.copy(target).addScaledVector(direction,distance);
+  updateCameraNearPlane(true);
+}
+
+function updateCameraNearPlane(overview = viewMode==='farm' && !mounted) {
+  // Use the available depth precision for the much larger overview distances.
+  // The asphalt, lane paint and furrows can all stay at physical ground level.
+  const near = overview ? Math.max(.035,camera.position.distanceTo(orbit.target)*.008) : .035;
+  if (Math.abs(near-camera.near)<.025) return;
+  camera.near=near;
+  camera.updateProjectionMatrix();
 }
 
 function setView(requested) {
@@ -446,7 +467,7 @@ function updateRouteVisuals() {
     const route=farmRoute(task);
     const positions=[];
     for(const {start:a,end:b,distance:length} of route.segments) {
-      const x=(b.z-a.z)/length*.105,z=-(b.x-a.x)/length*.105,y=.045;
+      const x=(b.z-a.z)/length*.105,z=-(b.x-a.x)/length*.105,y=.077;
       positions.push(a.x+x,y,a.z+z,a.x-x,y,a.z-z,b.x+x,y,b.z+z,b.x+x,y,b.z+z,a.x-x,y,a.z-z,b.x-x,y,b.z-z);
     }
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -971,7 +992,7 @@ function walk(dt) {
     const c=Math.cos(root.rotation.y),s=Math.sin(root.rotation.y);
     return Math.abs(c*dx-s*dz)<.84&&Math.abs(s*dx+c*dz)<1.67;
   });
-  if (vehicleBlocks) return;
+  if (vehicleBlocks || !world.canAccess(x,z,.35)) return;
   freeEye.set(x,world.groundHeight(x,z)+walkingEye,z);
   movementPhase+=dt*(stride/dt)*2.6;
 }
@@ -985,6 +1006,10 @@ function steerRig(rig, throttle, steer, dt, limit) {
     rig.root.position.x-Math.sin(heading)*rig.velocity*dt,
     rig.root.position.z-Math.cos(heading)*rig.velocity*dt
   );
+  if (!world.canAccess(x,z,1.25)) {
+    rig.velocity=0;
+    return;
+  }
   rig.root.position.set(x,world.groundHeight(x,z),z);
 }
 const routeCache=new Map();

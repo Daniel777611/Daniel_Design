@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {parcelLayout} from '../../parcel-layout.mjs';
+import {createValleyLandscape} from './valley-landscape.js';
+import {addFarmBuildings} from './farm-buildings.js';
 
 const operationalStages = {A01:'needsCare', A02:'ready', B01:'empty', B02:'growing'};
 const plots = parcelLayout.map(plot => ({...plot, stage:operationalStages[plot.id]}));
@@ -36,11 +38,9 @@ const overviewCenter = {
   x:(Math.min(...mapCorners.map(point=>point.x))+Math.max(...mapCorners.map(point=>point.x)))/2,
   z:(Math.min(...mapCorners.map(point=>point.z))+Math.max(...mapCorners.map(point=>point.z)))/2,
 };
-const terrainCenterZ = (bounds.minZ+bounds.maxZ)/2;
-const flatTerrainRadius = Math.hypot(Math.max(-bounds.minX,bounds.maxX),(bounds.maxZ-bounds.minZ)/2)+26;
-
-const horizonColor = new THREE.Color(0xf5f6f5);
-const skyColor = new THREE.Color(0xe9eff2);
+const horizonColor = new THREE.Color(0x9eabb1);
+const skyColor = new THREE.Color(0x477eac);
+const keyDirection = new THREE.Vector3(-.58, .67, .46).normalize();
 
 export function groundHeight() {
   return 0;
@@ -104,6 +104,7 @@ function horizonMaterial(probe = false) {
       probe: {value: probe ? 1 : 0},
       horizonColor: {value: horizonColor},
       skyColor: {value: skyColor},
+      sunDirection: {value:keyDirection},
     },
     vertexShader: `
       varying vec3 ray;
@@ -118,19 +119,37 @@ function horizonMaterial(probe = false) {
       uniform float probe;
       uniform vec3 horizonColor;
       uniform vec3 skyColor;
+      uniform vec3 sunDirection;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(.1031,.11369));
+        p += dot(p, p.yx + 33.33);
+        return fract((p.x + p.y) * p.x);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
+          mix(hash(i+vec2(0,1)),hash(i+1.0),u.x),u.y);
+      }
+      float clouds(vec2 p) {
+        return noise(p)*.55 + noise(p*2.07+9.0)*.26 + noise(p*4.28-14.0)*.13 + noise(p*8.33+23.0)*.06;
+      }
       void main() {
         vec3 direction = normalize(ray);
-        float height = smoothstep(-0.15, 0.8, direction.y);
-        vec3 color;
+        float height = smoothstep(-0.015, 0.56, direction.y);
+        float sunward = max(dot(direction, sunDirection), 0.0);
+        vec3 color = mix(horizonColor, skyColor, height);
+        color += vec3(.16,.1,.055)*pow(sunward,9.0)*smoothstep(0.0,.45,direction.y);
         if (probe > 0.5) {
-          color = mix(vec3(0.23, 0.24, 0.215), vec3(0.43, 0.46, 0.44), height);
-          float side = smoothstep(0.15, 0.85, direction.x);
-          color *= 1.0 - 0.55 * side;
-          float back = smoothstep(0.1, 0.8, -direction.z);
-          color *= 1.0 - 0.22 * back;
+          color = mix(vec3(.096,.083,.052),color*1.5,smoothstep(-.29,.27,direction.y));
         } else {
-          // The sky and distance fog meet in the same display color.
-          color = mix(horizonColor, skyColor, smoothstep(0.025, 0.70, direction.y));
+          vec2 cloudPlane = direction.xz * vec2(2.0,3.8) / max(.095,direction.y) + vec2(3.0,-1.6);
+          float density = clouds(cloudPlane);
+          float cloud = smoothstep(.43,.68,density)*smoothstep(.018,.16,direction.y);
+          vec3 litCloud = mix(vec3(.54,.61,.67), vec3(.90,.87,.80), smoothstep(.42,.74,density)+.07*sunward);
+          color = mix(color,litCloud,cloud*.69);
+          color += vec3(.9,.65,.36) * pow(sunward,4200.0);
         }
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
@@ -142,10 +161,9 @@ function horizonMaterial(probe = false) {
 
 function addLighting(scene) {
   scene.background = horizonColor;
-  scene.fog = new THREE.Fog(horizonColor, 155, 640);
-  const hemisphere = new THREE.HemisphereLight(0xf5f8fc, 0xe9ece8, .98);
-  const keyDirection = new THREE.Vector3(-.572, .707, .416).normalize();
-  const sun = new THREE.DirectionalLight(0xfffbf7, 2.72);
+  scene.fog = new THREE.Fog(horizonColor, 160, 780);
+  const hemisphere = new THREE.HemisphereLight(0xd6e6f4, 0x887353, 1.18);
+  const sun = new THREE.DirectionalLight(0xffe9ce, 2.35);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const half = 23;
@@ -155,13 +173,13 @@ function addLighting(scene) {
   sun.shadow.bias = -.00008;
   sun.shadow.radius = 3;
   sun.shadow.intensity = .73;
-  const fill = new THREE.DirectionalLight(0xeaf1f5, .37);
+  const fill = new THREE.DirectionalLight(0xd1e2ed, .28);
   fill.position.set(25, 17, -20);
   scene.add(hemisphere, sun, sun.target, fill);
 
   const skyGeometry = new THREE.SphereGeometry(1, 24, 12);
   const sky = new THREE.Mesh(skyGeometry, horizonMaterial());
-  sky.name = 'Ivory orchard sky';
+  sky.name = 'Valley sky and scattered clouds';
   sky.frustumCulled = false;
   sky.renderOrder = -10;
   scene.add(sky);
@@ -171,9 +189,8 @@ function addLighting(scene) {
   reflectionSky.frustumCulled = false;
   reflectionScene.add(reflectionSky);
   for (const [position, width, height, color] of [
-    [[-3.4, 3.4, 2.3], 3.1, 4.8, [3.0, 2.9, 2.7]],
-    [[3.4, 2.1, 2.0], 2.6, 3.9, [.9, 1.05, 1.1]],
-    [[-.3, 4.4, -.8], 1.3, 4.7, [1.5, 1.55, 1.45]],
+    [[-3.4, 3.4, 2.3], 2.5, 2.8, [2.4, 2.15, 1.8]],
+    [[3.4, 2.1, 2.0], 2.4, 3.8, [.58, .78, .91]],
   ]) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({
       color: new THREE.Color().setRGB(...color), side: THREE.DoubleSide, toneMapped: false,
@@ -214,10 +231,9 @@ function addLighting(scene) {
       sun.shadow.camera.updateProjectionMatrix();
       sun.shadow.autoUpdate = !wide;
       sun.shadow.normalBias = wide ? .045 : .006;
-      // The widest fitted camera sees parcels up to roughly 680 m away.
-      // Leave the complete farm clear and fade only the terrain beyond it.
-      scene.fog.near = wide ? 700 : 155;
-      scene.fog.far = wide ? 1025 : 640;
+      // Preserve parcel contrast and give the farther ridges aerial perspective.
+      scene.fog.near = wide ? 260 : 160;
+      scene.fog.far = wide ? 920 : 780;
       wideShadow = wide;
     }
     lastShadowFrame = shadowFrame;
@@ -251,89 +267,64 @@ function fadeTexture(shadow = false) {
   return texture;
 }
 
-function makeClayTerrain() {
-  const geometry = new THREE.PlaneGeometry(1600, 1600, 100, 100).rotateX(-Math.PI / 2);
-  const positions = geometry.attributes.position;
-  const colors = new THREE.Float32BufferAttribute(positions.count * 3, 3);
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i);
-    const z = positions.getZ(i);
-    const radius = Math.hypot(x, z);
-    const angle = Math.atan2(z, x);
-    const nearRidge = flatTerrainRadius + 69 + 39 * Math.cos(3 * angle + .7) + 21 * Math.sin(5 * angle + 2);
-    const farRidge = flatTerrainRadius + 170 + 61 * Math.sin(2 * angle - 1.4) + 25 * Math.cos(5 * angle + .3);
-    const nearHeight = 10 + 5 * Math.cos(2 * angle - .3) + 3.9 * Math.sin(5 * angle + .5);
-    const farHeight = 21 + 8 * Math.cos(3 * angle + 1.3) + 5 * Math.sin(5 * angle - .6);
-    const nearSlope = (radius - nearRidge) / (38 + 9 * Math.cos(angle + .8));
-    const farSlope = (radius - farRidge) / (68 + 14 * Math.sin(2 * angle));
-    const foothill = Math.sin(x * .031 + Math.sin(z * .017)) * Math.cos(z * .022 - x * .008);
-    // The flat envelope covers the authored grid and rail access, with a
-    // tessellation buffer so hills never cross a drivable ground sample.
-    const blend = THREE.MathUtils.smoothstep(radius,flatTerrainRadius,flatTerrainRadius+49);
-    positions.setY(i, blend * (nearHeight * Math.exp(-nearSlope * nearSlope) +
-      farHeight * Math.exp(-farSlope * farSlope) + (1 + foothill) * 1.7));
+const surfaceLoader = new THREE.TextureLoader();
+const textureRoot = new URL('../assets/farm/',import.meta.url);
+const parcelColors = [0xb5a48c,0x9a9278,0xc0ad92,0xa59071,0xaa9a81,0xb7a689];
 
-    const tint = THREE.MathUtils.smoothstep(radius,flatTerrainRadius*.59,flatTerrainRadius+134);
-    const variation = .5 + .5 * Math.sin(x * .019 + Math.sin(z * .023)) * Math.cos(z * .013 - x * .007);
-    colors.setXYZ(i, 1 - tint * (.08 + .07 * variation),
-      1 - tint * (.066 + .058 * variation), 1 - tint * (.065 + .045 * variation));
+function loadFieldTextures(name) {
+  const map = surfaceLoader.load(new URL(name+'-color.webp',textureRoot).href);
+  const bumpMap = surfaceLoader.load(new URL(name+'-bump.webp',textureRoot).href);
+  map.colorSpace = THREE.SRGBColorSpace;
+  for (const texture of [map,bumpMap]) {
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = 8;
   }
-  geometry.setAttribute('color', colors);
-  geometry.computeVertexNormals();
-  const ground = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: 0xf8f8f7, vertexColors: true, roughness: .94,
-  }));
-  ground.position.z = terrainCenterZ;
-  ground.receiveShadow = true;
-  ground.name = 'Ivory terrain and distant hills';
-  return ground;
+  return {map,bumpMap};
 }
 
-function roadVerge({x, z, y, width, length, eastWest, color}) {
-  const segments = Math.ceil(length / 3.5);
-  const positions = [];
-  const fade = [];
-  const faces = [];
-  const bands = [-1, -.78, .78, 1];
-  for (let index = 0; index <= segments; index++) {
-    const distance = length * (index / segments - .5);
-    const endFade = Math.min(1, (length * .5 - Math.abs(distance)) / 6);
-    for (const band of bands) {
-      const edge = Math.abs(band);
-      const variation = .23 * Math.sin(distance * .43 + band * 1.9) + .16 * Math.cos(distance * .19 - band * 2.9);
-      const normal = band * (width * .5 + variation * edge);
-      positions.push(x + (eastWest ? distance : normal), y, z + (eastWest ? normal : distance));
-      fade.push(1, 1, 1, edge === 1 ? 0 : endFade);
-    }
+function makeFieldSurface(plot, landTexture, index) {
+  const [farLeft,farRight,nearRight,nearLeft] = plot.polygon;
+  const farmSoil = plot.stage === 'empty';
+  const geometry = new THREE.PlaneGeometry(1,1,36,14).rotateX(-Math.PI/2);
+  const {position,uv} = geometry.attributes;
+  const colors = new THREE.Float32BufferAttribute(position.count*3,3);
+  const width = (distance(farLeft,farRight)+distance(nearLeft,nearRight))/2;
+  const length = (distance(farLeft,nearLeft)+distance(farRight,nearRight))/2;
+  const drySoil = new THREE.Color(parcelColors[index%parcelColors.length]);
+  const rowTint = new THREE.Color(farmSoil ? 0xd6b998 : 0x969679);
+  const tint = new THREE.Color();
+  const sample = farmSoil ? 11 : 3.1;
+  for (let i=0; i<position.count; i++) {
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    const edgeA = mixPoint(nearLeft,farLeft,v);
+    const edgeB = mixPoint(nearRight,farRight,v);
+    const {x,z} = mixPoint(edgeA,edgeB,u);
+    const margin = THREE.MathUtils.smoothstep(Math.min(u,1-u,v,1-v),0,.11);
+    const furrow = Math.sin(u*(farmSoil ? 11.0 : 6.0)*Math.PI*2+.36*Math.sin(v*9))*margin;
+    const textureVariation = Math.sin(x*.73+z*.67)*Math.cos(z*.57-x*.65);
+    tint.copy(drySoil).lerp(rowTint,(.42+furrow*.24)*margin).multiplyScalar(.91+.085*textureVariation+.065*margin);
+    colors.setXYZ(i,tint.r,tint.g,tint.b);
+    position.setXYZ(i,x,.015+margin*.032+furrow*.014,z);
+    uv.setXY(i,u*width/sample+index*.291,v*length/sample);
   }
-  for (let index = 0; index < segments; index++) for (let band = 0; band < bands.length - 1; band++) {
-    const a = index * bands.length + band;
-    const b = a + bands.length;
-    if (eastWest) faces.push(a, a+1, b, a+1, b+1, b);
-    else faces.push(a, b, a+1, a+1, b, b+1);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(fade,4));
-  geometry.setIndex(faces);
+  geometry.setAttribute('color',colors);
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
-    color, roughness:.91, transparent:true, vertexColors:true, depthWrite:false,
-  }));
-  mesh.receiveShadow = true;
-  return mesh;
+  const material = new THREE.MeshStandardMaterial({
+    ...landTexture, vertexColors:true, roughness:.95, bumpScale:farmSoil ? .15 : .11,
+  });
+  return new THREE.Mesh(geometry,material);
 }
 
 function addLandscape(scene) {
-  const ground = makeClayTerrain();
-  scene.add(ground);
-
+  const soil = loadFieldTextures('soil');
+  const meadow = loadFieldTextures('meadow');
   const nearParcels = Math.max(...mapCorners.map(point=>point.z));
-  scene.add(roadVerge({x:0,z:(nearParcels+38)/2,y:.006,width:5.2,length:38-nearParcels,eastWest:false,color:0xeaede7}));
-  scene.add(roadVerge({x:overviewCenter.x,z:nearParcels+4,y:.008,width:5.1,length:bounds.maxX-bounds.minX,eastWest:true,color:0xedefe9}));
+  const valley = createValleyLandscape(scene,{bounds,overviewCenter,nearParcels});
+  const buildings = addFarmBuildings(scene,valley.serviceYard,valley.roadZ,soil);
 
   const cue = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 25), new THREE.MeshBasicMaterial({
-    color: 0xb0d9c3, map: fadeTexture(), transparent: true, depthWrite: false,
+    color: 0x78bc90, map: fadeTexture(), transparent: true, depthWrite: false,
   }));
   cue.rotation.x = -Math.PI / 2;
   cue.position.set(0, .014, -8.5);
@@ -342,11 +333,9 @@ function addLandscape(scene) {
 
   const beds = new Map();
   const selectionInk = new THREE.MeshBasicMaterial({color:0x5f9c78,side:THREE.DoubleSide});
-  for (const plot of plots) {
+  for (const [index,plot] of plots.entries()) {
     const outline = plot.polygon.map(({x,z})=>new THREE.Vector2(x,-z));
-    const shape = new THREE.Shape(outline);
-    const bed = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2),surface(0xf3f6f0));
-    bed.position.y = .006;
+    const bed = makeFieldSurface(plot,plot.stage === 'empty' ? soil : meadow,index);
     bed.receiveShadow = true;
     bed.name = plot.id + ' orchard bed';
     scene.add(bed);
@@ -360,12 +349,12 @@ function addLandscape(scene) {
     const edge = new THREE.Shape(outline);
     edge.holes.push(new THREE.Path(inside));
     const selection = new THREE.Mesh(new THREE.ShapeGeometry(edge).rotateX(-Math.PI/2),selectionInk);
-    selection.position.y = .018;
+    selection.position.y = .071;
     selection.visible = false;
     scene.add(selection);
     beds.set(plot.id,{bed,selection});
   }
-  return {ground, beds};
+  return {...valley,beds,buildings};
 }
 
 function foliageGeometry(seed, count, leafSize, edgeCount) {
@@ -380,8 +369,8 @@ function foliageGeometry(seed, count, leafSize, edgeCount) {
   const scale = new THREE.Vector3();
   const point = new THREE.Vector3();
   const normal = new THREE.Vector3();
-  const light = new THREE.Color(0xf2f6f1);
-  const sage = new THREE.Color(0xd1dbd3);
+  const light = new THREE.Color(0x8b9d56);
+  const sage = new THREE.Color(0x3c562b);
   const tint = new THREE.Color();
   // A rounded 20cm leaf with a folded midrib and a softly curled, asymmetric rim.
   // Share the rim normals so the curved surface stays soft under the studio key.
@@ -434,7 +423,9 @@ function addOrchard(scene) {
   const random = randomSequence(82277);
   const trees = [];
   const rows = [];
-  for (const plot of plots) {
+  const canopyTints = [0xd2d6be,0xf1ead6,0xd8d3aa,0xcbe0d3,0xe5d8bc,0xd5dfc1].map(hex=>new THREE.Color(hex));
+  for (const [index,plot] of plots.entries()) {
+    if (plot.stage === 'empty') continue;
     const passes = [1,4,7,10,13,16,20].map(row=>laneEnds(plot,(row-1)/19));
     for (let row = 0; row < passes.length - 1; row++) {
       const a = mixPoint(passes[row].near,passes[row+1].near,.5);
@@ -446,7 +437,8 @@ function addOrchard(scene) {
       for (let offset = 2.5; offset < length - 2; offset += 5.3) {
         const point = mixPoint(a,b,offset/length);
         const tree = {x:point.x+(random()-.5)*.22,z:point.z+(random()-.5)*.30,
-          scale:canopyScale*(.89+random()*.17),angle:random()*Math.PI*2};
+          scale:canopyScale*(.80+random()*.34),angle:random()*Math.PI*2,
+          color:canopyTints[index%canopyTints.length].clone().multiplyScalar(.76+random()*.3)};
         trees.push(tree);
         group.push(tree);
       }
@@ -514,7 +506,7 @@ function addOrchard(scene) {
     }
   }
   const branchGeometry = new THREE.CylinderGeometry(.62, 1, 1, 7, 1);
-  const bark = surface(0xdce2d9);
+  const bark = surface(0x665944);
   scene.add(instanced(branchGeometry, bark, trunks));
   scene.add(instanced(branchGeometry, bark, limbs));
   const contacts = trees.map(tree => ({x: tree.x, z: tree.z, y: .017, sx: 3.5 * tree.scale, sy: 3.5 * tree.scale, angle: tree.angle}));
@@ -532,7 +524,7 @@ function addOrchard(scene) {
   const distantShadows = trees.map(tree=>({x:tree.x+.92*tree.scale,z:tree.z-.67*tree.scale,y:.013,
     sx:4.7*tree.scale,sz:2.5*tree.scale,angle:.63}));
   scene.add(instanced(contactGeometry,new THREE.MeshBasicMaterial({
-    map:fadeTexture(true),transparent:true,depthWrite:false,color:0x9ba4a1,
+    map:fadeTexture(true),transparent:true,depthWrite:false,color:0x716648,
   }),distantShadows,false));
   return {treeCount: trees.length, canopyBatches: batches, canopyTrianglesPerTree: geometries.map(geometry => geometry.attributes.position.count / 3)};
 }
@@ -559,12 +551,12 @@ function addFieldEntries(scene) {
 
 export function createFarmWorld(scene) {
   const lighting = addLighting(scene);
-  const {ground, beds} = addLandscape(scene);
+  const {beds,buildings,heightAt,...landscape} = addLandscape(scene);
   const orchard = addOrchard(scene);
   addFieldEntries(scene);
-  const empty = new THREE.Color(0xf5f5ef);
-  const planted = new THREE.Color(0xf1f4ef);
-  const selected = new THREE.Color(0xe1eee3);
+  const empty = new THREE.Color(0xd3bb9e);
+  const planted = new THREE.Color(0xfff9ef);
+  const selected = new THREE.Color(0xe5fbd7);
   let fieldStates;
   let selectedField;
   function updateFields(records = fieldStates) {
@@ -584,7 +576,13 @@ export function createFarmWorld(scene) {
   updateFields();
   scene.userData.orchard = orchard;
   return {
-    ...lighting, ground, groundHeight, fields:farmFields, getRoutePoints, updateFields, selectField, fieldAt,
+    ...lighting, ...landscape, fields:farmFields, getRoutePoints, updateFields, selectField, fieldAt,
+    groundHeight:heightAt ?? groundHeight,
+    canAccess(x,z,clearance = 0) {
+      return !buildings.some(building=>
+        Math.abs(x-building.x)<building.halfWidth+clearance &&
+        Math.abs(z-building.z)<building.halfDepth+clearance);
+    },
     bounds, overviewCenter,
     orchard,
   };
