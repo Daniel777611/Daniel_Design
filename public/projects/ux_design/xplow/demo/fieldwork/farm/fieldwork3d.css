@@ -1,0 +1,124 @@
+:root {
+  color-scheme: light;
+  color: #242624;
+  background: #fff;
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 2px solid #4d7c66; outline-offset: 4px; }
+
+#viewport, #viewport > canvas, #hud { position: absolute; inset: 0; width: 100%; height: 100%; }
+#viewport > canvas { display: block; touch-action: none; cursor: grab; outline: none; }
+#viewport > canvas:active { cursor: grabbing; }
+body.device-open #viewport > canvas, #viewport > canvas.pointing { cursor: pointer; }
+#viewport > canvas.pressing { cursor: pointer; }
+#vr-support-help { display: none; }
+#hud { pointer-events: none; }
+#hud button { pointer-events: auto; }
+
+.view-controls, .device-controls {
+  position: absolute;
+  top: max(22px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: #ffffffed;
+  border: 1px solid #e5e6e3;
+  border-radius: 5px;
+}
+.view-controls { left: max(24px, env(safe-area-inset-left)); }
+.device-controls { right: max(24px, env(safe-area-inset-right)); gap: 4px; }
+.view-controls button, .device-controls button, #close-device {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #777b76;
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: color .15s, background-color .15s;
+}
+.view-controls button:hover, .device-controls button:hover, #close-device:hover { color: #242624; background: #f0f2ee; }
+.view-controls button[aria-pressed="true"], .device-controls button[aria-pressed="true"] { color: #fff; background: #313a34; }
+button:disabled { opacity: .45; cursor: default; }
+
+#device-hints {
+  position: absolute;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 15px;
+  border: 1px solid #e5e6e3;
+  border-radius: 5px;
+  background: #fffffff2;
+  color: #6e756e;
+  font-size: 10px;
+}
+#close-device { color: #343c35; }
+kbd { color: #899087; font: 10px "Cascadia Mono", Consolas, monospace; }
+
+#toast3d {
+  position: absolute;
+  left: 50%;
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 54px));
+  transform: translateX(-50%);
+  max-width: min(520px, calc(100% - 40px));
+  margin: 0;
+  padding: 9px 14px;
+  border: 1px solid #e5e6e3;
+  border-radius: 4px;
+  background: #fffffff2;
+  color: #505950;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  opacity: 0;
+  transition: opacity .2s;
+}
+#toast3d.visible { opacity: 1; }
+#loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 40px);
+  padding: 12px 16px;
+  background: #fffffff2;
+  border-radius: 4px;
+  color: #798176;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+}
+body.immersive #hud { display: none; }
+body.device-open .view-controls, body.device-open .device-controls { display: none; }
+
+@media (max-width: 560px) {
+  .view-controls, .device-controls { top: max(12px, env(safe-area-inset-top)); }
+  .view-controls { left: max(12px, env(safe-area-inset-left)); }
+  .device-controls { right: max(12px, env(safe-area-inset-right)); }
+  .view-controls button, .device-controls button { min-height: 35px; padding: 7px 9px; font-size: 10px; }
+  #device-hints { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 390px) {
+  .device-controls { top: max(62px, calc(env(safe-area-inset-top) + 50px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; }
+}

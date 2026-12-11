@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Fieldwork · MUROBOTIX</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./farm/fieldwork3d.css">
+  <style>
+    #viewport { background: #fff url('../farm-preview.png') center / cover no-repeat; }
+    #loading { width: max-content; box-shadow: 0 3px 18px #303c3422; }
+    #loading h1 { margin: 0 0 .3em; color: #202822; font-size: 14px; }
+    @media (max-width: 500px) {
+      .view-controls { top: 8px; left: 8px; }
+      .device-controls { top: 8px; right: 8px; }
+      .view-controls button, .device-controls button { padding: 6px 8px; }
+    }
+  </style>
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+  <script type="module" src="./farm/portfolio-entry.js"></script>
+</head>
+<body data-view="farm">
+  <main id="viewport" aria-label="Interactive EELITE fieldwork scene"></main>
+  <div id="hud">
+    <nav class="view-controls" aria-label="Fieldwork views">
+      <button id="view-product" type="button" hidden>Product</button>
+      <button id="view-farm" type="button" aria-pressed="true">Farm</button>
+      <button id="view-cab" type="button" aria-pressed="false">Cab</button>
+    </nav>
+    <nav class="device-controls" aria-label="Equipment controls">
+      <button id="focus-button" type="button" aria-pressed="false">TracTouch</button>
+      <button id="tablet-button" type="button" aria-pressed="false">XPLOW</button>
+      <button id="enter-vr" type="button" hidden disabled>VR</button>
+    </nav>
+    <div id="device-hints" hidden>
+      <span id="device-name">TracTouch</span>
+      <button id="close-device" type="button" aria-label="Close device">Close <kbd>Esc</kbd></button>
+    </div>
+    <p id="toast3d" role="status" aria-live="polite"></p>
+    <div id="loading" role="status"><h1>Fieldwork</h1><span>Loading the original EELITE scene…</span></div>
+  </div>
+  <noscript>Enable JavaScript to use Fieldwork.</noscript>
+</body>
+</html>

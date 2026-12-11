@@ -4,96 +4,58 @@ import { useEffect, useRef, useState } from 'react';
 import styles from './xplow.module.css';
 
 const demoFolder = '/projects/ux_design/xplow/demo';
-const zones = { A01: '110', A02: '010', B01: '120', B02: '140' };
-const pages = [
-    { title: 'Field map', action: 'tablet-view', value: 'fields', highlight: ['field', 'A01'] },
-    { title: 'Zone 110 · Job status', action: 'field', value: 'A01', highlight: ['tablet-report', 1] },
-    { title: 'Work report · Row coverage', action: 'tablet-report', value: 1, highlight: ['report-metric', 'speed'] },
-    { title: 'Work report · Speed', action: 'report-metric', value: 'speed', highlight: ['report-metric', 'speed'] },
-    { title: 'Fleet', action: 'tablet-view', value: 'fleet', highlight: ['vehicle', 'T006'] },
-    { title: 'EELITE T006 · Telemetry', action: 'vehicle', value: 'T006' },
-    { title: 'Operation records', action: 'tablet-view', value: 'records', highlight: ['tablet-report', 2] },
-    { title: 'Zone 120 · Active operation', action: 'tablet-report', value: 2, highlight: ['report-metric', 'work'] },
-    { title: 'Zone 010 · Create Task', action: 'field', value: 'A02', highlight: ['dispatch', undefined] },
+const farmUrl = `${demoFolder}/fieldwork/index.html`;
+const tourSteps = [
+    ['Field map', 'tablet-view', 'fields'],
+    ['A selected field', 'field'],
+    ['Equipment fleet', 'tablet-view', 'fleet'],
+    ['Vehicle telemetry', 'vehicle'],
+    ['Operation records', 'tablet-view', 'records'],
+    ['Work report', 'report'],
+    ['Employees', 'tablet-view', 'people'],
+    ['Statistics', 'tablet-view', 'statistics'],
+    ['Weather · Precipitation', 'stats-metric', 'precipitation'],
+    ['Settings', 'tablet-view', 'settings'],
 ];
 const frameTitles = {
-    fields: 'Field map', fieldDetail: 'Field and task details', fieldComplete: 'Completed field',
+    fields: 'Field map', fieldDetail: 'Field details', fieldComplete: 'Completed field',
     fleet: 'Fleet', equipment: 'Vehicle telemetry', records: 'Operation records', report: 'Work report',
+    people: 'Employees', 'employee-detail': 'Employee details', statistics: 'Statistics', settings: 'Settings',
 };
-const tourStepMs = 4900;
+const mobileViews = ['fields', 'fleet', 'people', 'records', 'statistics', 'settings'];
+const stepDuration = 4800;
 
-function newSession(engine) {
-    const state = engine.freshState();
-    const previous = engine.dispatch(state, 'A01', 'T004', 'wheat');
-    previous.rows = Array.from({ length: 20 }, (_, i) => i + 1);
-    engine.toggleWork(state, previous);
-    engine.advanceWork(state, 30);
-    const active = engine.dispatch(state, 'B01', 'T006', 'corn');
-    active.rows = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
-    engine.toggleWork(state, active);
-    engine.advanceWork(state, 5);
-    return {
-        state,
-        tabletView: 'fields',
-        selectedField: 'A01',
-        selectedVehicle: 'T004',
-        selectedReport: null,
-        reportMetric: 'work',
-    };
+function overlayStyle({ left, top, width, height, polygon }) {
+    return { left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`,
+        clipPath: polygon ? `polygon(${polygon})` : undefined };
 }
 
-function applyControl(session, engine, action, value) {
-    switch (action) {
-        case 'tablet-view':
-            session.tabletView = value;
-            break;
-        case 'field':
-            session.selectedField = value;
-            session.tabletView = 'field-detail';
-            break;
-        case 'vehicle':
-            session.selectedVehicle = value;
-            session.tabletView = 'vehicle-detail';
-            break;
-        case 'tablet-report': {
-            const { history, tasks } = session.state;
-            const record = history.find(item => item.id === value) ?? tasks.find(item => item.id === value);
-            if (record) {
-                session.selectedReport = record.id;
-                session.selectedField = record.field;
-                session.selectedVehicle = record.vehicle;
-                session.tabletView = 'report';
-                session.reportMetric = 'work';
-            }
-            break;
-        }
-        case 'report-metric':
-            session.reportMetric = value;
-            break;
-        case 'dispatch': {
-            const field = session.state.fields.find(item => item.id === session.selectedField);
-            const task = engine.dispatch(session.state, field.id, session.selectedVehicle, field.crop);
-            return task
-                ? `Task assigned to EELITE ${task.vehicle} in Zone ${zones[task.field]}. View it in Operation records.`
-                : 'Unable to assign the task. Check the field status or select an available tractor in Fleet.';
-        }
+function tourAction(api, step) {
+    const [, action, value] = tourSteps[step];
+    const snapshot = api.snapshot();
+    const { state, selectedField, selectedVehicle } = snapshot;
+    if (step === 0 || action === 'tablet-view' && value === 'records') api.view('farm');
+    if (action === 'field') return api.control('field', state.tasks.find(task => task.status === 'running')?.field ?? selectedField);
+    if (action === 'vehicle') {
+        api.control('vehicle', state.tasks.find(task => task.status === 'running')?.vehicle ?? selectedVehicle);
+        return api.view('follow');
     }
-    return '';
+    if (action === 'report') {
+        const record = state.history[0] ?? state.tasks.find(task => task.status === 'running');
+        return record ? api.control('tablet-report', record.id) : snapshot;
+    }
+    return api.control(action, value);
 }
 
-function tabletData(session, engine) {
-    const fleetTelemetry = Object.fromEntries(session.state.fleet.map(vehicle => {
-        const task = engine.vehicleTask(session.state, vehicle.id);
-        return [vehicle.id, { field: task?.field, speed: task?.status === 'running' ? task.speed : 0 }];
-    }));
-    return { ...session, fleetTelemetry };
-}
-
-function controlStyle({ left, top, width, height }) {
-    return { left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` };
+function operationStatus(task, record, field) {
+    if (field?.mapOnly) return 'No operation data';
+    if (!task) return record ? 'Complete' : 'Available';
+    return ({ queued: 'Waiting for AFS', running: 'In progress', paused: 'Paused' })[task.status] ?? task.status;
 }
 
 export default function XplowDemo() {
+    const iframeRef = useRef(null);
+    const workspaceRef = useRef(null);
     const canvasRef = useRef(null);
     const screenRef = useRef(null);
     const runtimeRef = useRef(null);
@@ -104,6 +66,8 @@ export default function XplowDemo() {
     const [frame, setFrame] = useState('fields');
     const [step, setStep] = useState(0);
     const [controls, setControls] = useState([]);
+    const [snapshot, setSnapshot] = useState(null);
+    const [parcelNames, setParcelNames] = useState({});
     const [message, setMessage] = useState('');
 
     useEffect(() => {
@@ -111,101 +75,96 @@ export default function XplowDemo() {
         let timer;
         let observer;
         let motion;
-        let pauseForMotion;
+        let motionChanged;
+        let sceneDocument;
+        let stopTour;
 
         async function initialize() {
             try {
-                const [engine, { createTabletScreen }] = await Promise.all([
-                    import(/* webpackIgnore: true */ `${demoFolder}/engine.mjs`),
+                const [{ createTabletScreen }, { parcelLabels }] = await Promise.all([
                     import(/* webpackIgnore: true */ `${demoFolder}/tablet.mjs`),
+                    import(/* webpackIgnore: true */ `${demoFolder}/parcel-layout.mjs`),
                 ]);
                 if (!mounted) return;
-                motion = matchMedia('(prefers-reduced-motion: reduce)');
-                const screen = createTabletScreen(canvasRef.current, newFrame => {
+                setParcelNames(parcelLabels);
+                const screen = createTabletScreen(canvasRef.current, nextFrame => {
                     if (!mounted) return;
-                    setFrame(newFrame);
+                    setFrame(nextFrame);
                     setControls(screen.controls());
-                    setReady(true);
-                    setError(false);
-                }, () => {
-                    if (mounted) setError(true);
                 });
+                motion = matchMedia('(prefers-reduced-motion: reduce)');
                 const runtime = {
-                    manual: newSession(engine),
-                    tour: newSession(engine),
+                    api: null,
                     playing: !motion.matches,
-                    index: 0,
-                    remaining: tourStepMs,
                     visible: false,
-                    action(action, value) {
-                        setMessage(applyControl(this.manual, engine, action, value));
-                        this.draw();
-                    },
-                    draw() {
-                        screen.draw(tabletData(this.playing ? this.tour : this.manual, engine));
+                    index: 0,
+                    deadline: 0,
+                    draw(data) {
+                        if (!data?.state) return;
+                        screen.draw(data);
                         setControls(screen.controls());
+                        setSnapshot(data);
+                        setMessage(data.message || '');
                     },
-                    stop(takeCurrentView) {
-                        if (!this.playing) return;
+                    stop() {
                         this.playing = false;
-                        if (takeCurrentView) {
-                            const { state, ...openedPanel } = this.tour;
-                            Object.assign(this.manual, openedPanel);
-                        }
                         setPlaying(false);
-                        this.draw();
                     },
                     start() {
-                        this.tour = newSession(engine);
+                        if (!this.api) return;
                         this.playing = true;
                         this.index = 0;
-                        this.remaining = tourStepMs;
+                        this.deadline = performance.now() + stepDuration;
                         setStep(0);
-                        setMessage('');
                         setPlaying(true);
-                        this.draw();
+                        this.draw(tourAction(this.api, 0));
                     },
-                    tick(elapsed) {
-                        if (!this.visible || document.hidden) return;
-                        const session = this.playing ? this.tour : this.manual;
-                        // The tour keeps an operation active long enough to see its telemetry.
-                        engine.advanceWork(session.state, elapsed / (this.playing ? 3200 : 1000));
-                        if (this.playing) {
-                            this.remaining -= elapsed;
-                            if (this.remaining <= 0) {
-                                this.index = (this.index + 1) % pages.length;
-                                if (this.index === 0) this.tour = newSession(engine);
-                                const { action, value } = pages[this.index];
-                                applyControl(this.tour, engine, action, value);
-                                setStep(this.index);
-                                this.remaining = tourStepMs;
-                            }
+                    control(action, value) {
+                        if (this.api) this.draw(this.api.control(action, value));
+                    },
+                    tick(now) {
+                        const win = iframeRef.current?.contentWindow;
+                        const api = win?.fieldworkPortfolio;
+                        if (win?.fieldworkUnavailable) setError(true);
+                        if (!api || !this.visible || document.hidden) return;
+                        if (api !== this.api) {
+                            this.api = api;
+                            this.deadline = now + stepDuration;
+                            setReady(true);
+                            setError(false);
+                            setPlaying(this.playing);
+                            sceneDocument?.removeEventListener('pointerdown', stopTour, true);
+                            sceneDocument?.removeEventListener('keydown', stopTour, true);
+                            sceneDocument = win.document;
+                            sceneDocument.addEventListener('pointerdown', stopTour, true);
+                            sceneDocument.addEventListener('keydown', stopTour, true);
                         }
-                        this.draw();
+                        if (this.playing && now >= this.deadline) {
+                            this.index = (this.index + 1) % tourSteps.length;
+                            setStep(this.index);
+                            this.deadline = now + stepDuration;
+                            this.draw(tourAction(api, this.index));
+                        } else {
+                            this.draw(api.snapshot());
+                        }
                     },
                 };
+                stopTour = () => runtime.stop();
                 runtimeRef.current = runtime;
-                setPlaying(runtime.playing);
-                runtime.draw();
-
                 observer = new IntersectionObserver(([entry]) => {
                     runtime.visible = entry.isIntersecting;
-                }, { threshold: 0.15 });
-                observer.observe(canvasRef.current);
-                let lastTick = performance.now();
-                timer = window.setInterval(() => {
-                    const now = performance.now();
-                    runtime.tick(Math.min(now - lastTick, 600));
-                    lastTick = now;
-                }, 500);
-                pauseForMotion = event => {
-                    if (event.matches) runtime.stop(true);
+                    runtime.deadline = performance.now() + stepDuration;
+                }, { threshold: .06 });
+                observer.observe(workspaceRef.current);
+                timer = window.setInterval(() => runtime.tick(performance.now()), 350);
+                motionChanged = event => {
+                    if (event.matches) runtime.stop();
                 };
-                motion.addEventListener('change', pauseForMotion);
+                motion.addEventListener('change', motionChanged);
             } catch (loadError) {
                 if (mounted) {
                     setError(true);
-                    console.error('Unable to load the XPLOW tablet', loadError);
+                    console.error('Unable to load XPLOW', loadError);
                 }
             }
         }
@@ -216,24 +175,25 @@ export default function XplowDemo() {
             runtimeRef.current = null;
             window.clearInterval(timer);
             observer?.disconnect();
-            if (pauseForMotion) motion.removeEventListener('change', pauseForMotion);
+            if (motionChanged) motion.removeEventListener('change', motionChanged);
+            sceneDocument?.removeEventListener('pointerdown', stopTour, true);
+            sceneDocument?.removeEventListener('keydown', stopTour, true);
         };
     }, []);
 
     function takeControl() {
-        runtimeRef.current?.stop(true);
+        runtimeRef.current?.stop();
     }
 
-    function activate(control) {
+    function activate(action, value) {
         takeControl();
-        runtimeRef.current?.action(control.action, control.value);
+        runtimeRef.current?.control(action, value);
     }
 
     function toggleTour() {
         const runtime = runtimeRef.current;
-        if (!runtime) return;
-        if (runtime.playing) runtime.stop(true);
-        else runtime.start();
+        if (runtime?.playing) runtime.stop();
+        else runtime?.start();
     }
 
     function toggleEnlargement() {
@@ -242,55 +202,118 @@ export default function XplowDemo() {
         setEnlarged(!enlarged);
     }
 
-    const highlight = playing ? pages[step].highlight : null;
+    function setFarmView(mode) {
+        takeControl();
+        const runtime = runtimeRef.current;
+        if (runtime?.api) runtime.draw(runtime.api.view(mode));
+    }
+
+    const fields = snapshot?.state.fields ?? [];
+    const fleet = snapshot?.state.fleet ?? [];
+    const field = fields.find(item => item.id === snapshot?.selectedField);
+    const vehicle = fleet.find(item => item.id === snapshot?.selectedVehicle);
+    const task = snapshot?.state.tasks.find(item => item.field === field?.id && item.status !== 'done');
+    const record = snapshot?.state.history.find(item => item.field === field?.id);
+    const speed = vehicle ? snapshot.fleetTelemetry?.[vehicle.id]?.speed : null;
+    const imperial = snapshot?.settings?.units === 'imperial';
+    const fieldLabel = parcelNames[field?.id] ?? 'Select a field';
+    const progress = task?.progress ?? record?.progress;
 
     return (
         <section id="xplow-demo" className={styles.demo} aria-labelledby="xplow-demo-title">
             <header className={styles.demoHeading}>
                 <div>
                     <h1 id="xplow-demo-title">XPLOW</h1>
-                    <p>Select a field, inspect a tractor, or open a work report in the XPLOW simulator.</p>
+                    <p>Select a parcel, assign a tractor, and follow its fieldwork from the tablet.</p>
                 </div>
                 <button className={styles.tourButton} type="button" onClick={toggleTour} disabled={!ready}>
                     <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>
                     {playing ? 'Pause tour' : 'Play tour'}
                 </button>
             </header>
-            <div className={styles.demoDevice}>
-                <div className={styles.demoViewport} ref={screenRef} data-enlarged={enlarged}>
-                    <div className={styles.demoScreen} onPointerDownCapture={takeControl} onFocusCapture={takeControl}>
-                        {!ready && <img src={`${demoFolder}/map-preview.png`} className={styles.demoPoster} width="2000" height="1200" alt="XPLOW field map" />}
-                        <canvas ref={canvasRef} width="2000" height="1200" aria-label={`XPLOW · ${frameTitles[frame]}`} />
-                        {controls.map(control => {
-                            const pointed = highlight?.[0] === control.action && highlight[1] === control.value;
-                            return (
-                                <button key={`${control.action}-${control.value}-${control.left}-${control.top}`}
-                                    type="button" className={styles.demoHotspot} style={controlStyle(control)}
-                                    aria-label={control.label} title={control.label} data-tour-target={pointed || undefined}
-                                    onClick={() => activate(control)} />
-                            );
-                        })}
+            <div className={styles.demoWorkspace} ref={workspaceRef}>
+                <div className={styles.farmPanel} aria-labelledby="xplow-farm-title">
+                    <div className={styles.panelHeading}>
+                        <h2 id="xplow-farm-title">3D farm</h2>
+                        <div className={styles.farmViews} aria-label="Farm camera" role="group">
+                            <button type="button" disabled={!ready} onClick={() => setFarmView('farm')}>Overview</button>
+                            <button type="button" disabled={!ready} onClick={() => setFarmView('follow')}>
+                                {vehicle ? `Follow ${vehicle.id}` : 'Follow vehicle'}
+                            </button>
+                            <a href={farmUrl} target="_blank" rel="noreferrer">Open full screen</a>
+                        </div>
+                    </div>
+                    <div className={styles.farmSurface}>
+                        <iframe ref={iframeRef} src={farmUrl} title="Original Fieldwork farm and EELITE controls"
+                            allow="fullscreen; xr-spatial-tracking" allowFullScreen />
+                    </div>
+                    <div className={styles.survey} aria-label="Live Fieldwork telemetry">
+                        <div className={styles.surveyHeading}>
+                            <div><h3>{fieldLabel}</h3><p>{field?.mapOnly ? 'Mapped parcel' : field?.name ?? 'Fieldwork'}</p></div>
+                            {field && <span className={styles.surveyPhase}>{operationStatus(task, record, field)}</span>}
+                        </div>
+                        <dl className={styles.surveyMetrics}>
+                            <div><dt>Vehicle</dt><dd>{task?.vehicle ?? record?.vehicle ?? '—'}</dd></div>
+                            <div><dt>Work progress</dt><dd>{progress == null ? '—' : `${Math.round(progress)}%`}</dd></div>
+                            <div><dt>{vehicle ? `${vehicle.id} speed` : 'Vehicle speed'}</dt><dd>{speed == null ? '—' : `${(speed * (imperial ? .621371 : 1)).toFixed(1)} ${imperial ? 'mph' : 'km/h'}`}</dd></div>
+                        </dl>
                     </div>
                 </div>
+                <div className={styles.tabletPanel} aria-labelledby="xplow-tablet-title">
+                    <div className={styles.panelHeading}>
+                        <h2 id="xplow-tablet-title">XPLOW tablet</h2>
+                        <span className={styles.demoState} data-playing={playing}>
+                            {error ? 'Fieldwork could not load' : !ready ? 'Connecting to Fieldwork…' : playing ? `Auto tour · ${step + 1} / ${tourSteps.length}` : 'Manual control'}
+                        </span>
+                    </div>
+                    <div className={styles.demoDevice}>
+                        <div className={styles.demoViewport} ref={screenRef} data-enlarged={enlarged}>
+                            <div className={styles.demoScreen} onPointerDownCapture={takeControl} onFocusCapture={takeControl}>
+                                {!ready && <img src={`${demoFolder}/map-preview.png`} className={styles.demoPoster} width="2000" height="1200" alt="XPLOW field map" />}
+                                <canvas ref={canvasRef} width="2000" height="1200" aria-label={`XPLOW · ${frameTitles[frame]}`} />
+                                {controls.map(control => (
+                                    <button key={`${control.action}-${control.value}-${control.left}-${control.top}`}
+                                        type="button" className={styles.demoHotspot} style={overlayStyle(control)}
+                                        aria-label={control.label} title={control.label}
+                                        onClick={() => activate(control.action, control.value)} />
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                    <div className={styles.demoCaption}>
+                        <span aria-live={playing ? 'off' : 'polite'}>{playing ? tourSteps[step][0] : frameTitles[frame]}</span>
+                        <button className={styles.enlargeButton} type="button" onClick={toggleEnlargement} aria-pressed={enlarged}>
+                            {enlarged ? 'Fit screen' : 'Enlarge screen'}
+                        </button>
+                    </div>
+                    <nav className={styles.demoMobileNav} aria-label="Tablet shortcuts">
+                        {mobileViews.map(view => (
+                            <button key={view} type="button" disabled={!ready} onClick={() => activate('tablet-view', view)}>
+                                {frameTitles[view]}
+                            </button>
+                        ))}
+                    </nav>
+                    <div className={styles.dispatchControls} aria-label="XPLOW assignment" role="group">
+                        <label>Field
+                            <select value={field?.id ?? ''} disabled={!ready} onFocus={takeControl}
+                                onChange={event => activate('field', event.target.value)}>
+                                {!fields.length && <option value="">Loading fields…</option>}
+                                {fields.map(item => <option key={item.id} value={item.id}>{parcelNames[item.id] ?? item.name}</option>)}
+                            </select>
+                        </label>
+                        <label>Vehicle
+                            <select value={vehicle?.id ?? ''} disabled={!ready} onFocus={takeControl}
+                                onChange={event => activate('select-vehicle', event.target.value)}>
+                                {!fleet.length && <option value="">Loading vehicles…</option>}
+                                {fleet.map(item => <option key={item.id} value={item.id}>EELITE {item.id}</option>)}
+                            </select>
+                        </label>
+                        <button className={styles.dispatchButton} type="button" disabled={!ready || field?.mapOnly}
+                            onClick={() => activate('dispatch')}>Create task</button>
+                    </div>
+                    <p className={message ? styles.demoMessage : styles.visuallyHidden} role="status">{message}</p>
+                </div>
             </div>
-            <div className={styles.demoCaption}>
-                <span className={styles.demoState} data-playing={playing}>
-                    {error ? 'Tablet unavailable' : !ready ? 'Loading tablet…' : playing ? `Auto tour · ${step + 1} / ${pages.length}` : 'Manual control'}
-                </span>
-                <span className={styles.demoPanel} aria-live={playing ? 'off' : 'polite'}>{playing ? pages[step].title : frameTitles[frame]}</span>
-                <button className={styles.enlargeButton} type="button" onClick={toggleEnlargement} aria-pressed={enlarged}>
-                    {enlarged ? 'Fit screen' : 'Enlarge screen'}
-                </button>
-            </div>
-            <nav className={styles.demoMobileNav} aria-label="Tablet shortcuts">
-                {['fields', 'fleet', 'records'].map(view => (
-                    <button key={view} type="button" disabled={!ready}
-                        onClick={() => activate({ action: 'tablet-view', value: view })}>
-                        {frameTitles[view]}
-                    </button>
-                ))}
-            </nav>
-            <p className={message ? styles.demoMessage : styles.visuallyHidden} role="status">{message}</p>
         </section>
     );
 }

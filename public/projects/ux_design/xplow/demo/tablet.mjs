@@ -1,4 +1,6 @@
-import { fieldTask, jobs, stages } from './engine.mjs';
+import { fieldTask, jobs } from './fieldwork/farm/engine.js';
+import { mapOutlines, parcelLabels, zoneIds as zoneId } from './parcel-layout.mjs';
+import { drawExtraView, extraControls, extraFrames } from './tablet-extra.mjs';
 
 const frameIds = {
   fields: '11-2',
@@ -15,43 +17,31 @@ const frameIds = {
 const liveArtboards = {
   fields:'11-2.live.svg', fieldDetail:'11-250.live.svg', fieldComplete:'11-588.live.svg',
   fleet:'10-1520.live.svg', equipment:'10-1648.live.svg', records:'11-968.live.svg', report:'11-1222.live.svg',
+  ...extraFrames,
 };
 
 // Bounds were measured on undistorted views of the source artboards. The
 // canvases use the native frame dimensions and the ray hits use their UVs.
 const tabletSize = {width:2000, height:1200, measureWidth:1024, measureHeight:615};
-const zoneId = {A01:'110',A02:'010',B01:'120',B02:'140'};
 const target = (x1, y1, x2, y2, action, value) => ({x1, y1, x2, y2, action, value});
 const tabletView = (x1, y1, x2, y2, view) => target(x1, y1, x2, y2, 'tablet-view', view);
 
 const rail = [
   tabletView(0, 35, 48, 77, 'fields'),
   tabletView(0, 98, 48, 141, 'fleet'),
+  tabletView(0, 161, 48, 204, 'people'),
   tabletView(0, 230, 48, 270, 'records'),
+  tabletView(0, 291, 48, 335, 'statistics'),
+  tabletView(0, 359, 48, 398, 'settings'),
 ];
 // Each map uses the authored polygons for its own 2000 × 1200 artboard.
 const zoneTargets = outlines => Object.entries(outlines).map(([field, points]) => ({
   points:points.map(([x,y])=>[x*tabletSize.measureWidth/tabletSize.width,y*tabletSize.measureHeight/tabletSize.height]),
   action:'field', value:field,
 }));
-const zones = zoneTargets({
-  A02:[[856,164],[906,152],[923,256],[875,268]],
-  A01:[[951,267],[988,277],[1014,442],[977,448]],
-  B01:[[977,455],[1014,448],[1040,596],[1003,602]],
-  B02:[[1029,755],[1066,748],[1092,896],[1055,902]],
-});
-const zonesWithPane = zoneTargets({
-  A02:[[711,148],[761,136],[778,240],[730,252]],
-  A01:[[806,251],[843,261],[869,426],[832,432]],
-  B01:[[832,439],[869,432],[895,580],[858,586]],
-  B02:[[884,739],[921,732],[947,880],[910,886]],
-});
-const zonesWithCompletedPane = zoneTargets({
-  A02:[[626,97],[694,85],[720,225],[645,237]],
-  A01:[[746,239],[803,249],[843,480],[786,486]],
-  B01:[[786,493],[843,486],[883,682],[826,688]],
-  B02:[[866,889],[923,882],[963,1078],[906,1084]],
-});
+const zones = zoneTargets(mapOutlines.fields);
+const zonesWithPane = zoneTargets(mapOutlines.fieldDetail);
+const zonesWithCompletedPane = zoneTargets(mapOutlines.fieldComplete);
 const paneClose = {...tabletView(963, 48, 997, 78, 'fields'), label:'Close field details'};
 const newTask = target(806, 319, 916, 353, 'dispatch');
 
@@ -83,6 +73,10 @@ function currentTabletFrame({tabletView = 'fields', fieldFocused, selectedField,
     case 'vehicle-detail': return 'equipment';
     case 'records': return 'records';
     case 'report': return 'report';
+    case 'people':
+    case 'employee-detail':
+    case 'statistics':
+    case 'settings': return tabletView;
     default: {
       if (tabletView !== 'field-detail' && !fieldFocused) return 'fields';
       const finished = state.history.some(t => t.field === selectedField);
@@ -121,34 +115,44 @@ function completedFieldRecord(data) {
 }
 
 function tabletText(ctx,value,x,y,size=22,align='left',color='#626666',weight=400,width=300) {
-  ctx.font=`${weight} ${size}px "Inter", "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+  ctx.font=`${weight} ${size}px "Inter", Arial, sans-serif`;
   ctx.fillStyle=color;
   ctx.textAlign=align;
   ctx.textBaseline='alphabetic';
   ctx.fillText(String(value),x,y,width);
 }
 
+const taskStatus = {
+  done: 'Completed', queued: 'Pending', running: 'In Progress', paused: 'Paused',
+  terminated: 'Terminated',
+};
+
 function tabletStatus(task,vehicle) {
-  if(vehicle?.interrupted) return '已中断';
-  if(!task) return '空闲';
-  return task.status==='done'?'已完成':stages[task.status]??'待启动';
+  if(vehicle?.interrupted) return 'Interrupted';
+  if(!task) return 'Idle';
+  return taskStatus[task.status]??'Pending';
 }
 
+const speedValue = (speed, units) => (speed * (units === 'imperial' ? .621371 : 1)).toFixed(1);
+const speedUnit = units => units === 'imperial' ? 'mph' : 'km/h';
+const areaValue = (area, units) => units === 'imperial' ? `${(area * 2.47105).toFixed(1)} ac` : `${area.toFixed(1)} ha`;
+
 function drawFleetValues(ctx,data) {
+  const units=data.settings?.units;
   const cards=[['T004',132,80],[null,1054,80],[null,132,321],['T006',1054,321],['T007',132,563]];
   for(const [id,x,y] of cards) {
     const vehicle=data.state.fleet.find(item=>item.id===id);
     const task=data.state.tasks.find(item=>item.vehicle===id&&item.status!=='done');
     const telemetry=data.fleetTelemetry?.[id];
-    tabletText(ctx,vehicle?'EELITE '+id:'未配置',x+34,y+49,25,'left','#3d3d3d',400,400);
-    tabletText(ctx,vehicle?`${Number(telemetry?.speed??0).toFixed(1)} km/h`:'—',x+864,y+55,22,'right');
+    tabletText(ctx,vehicle?'EELITE '+id:'Unassigned',x+34,y+49,25,'left','#3d3d3d',400,400);
+    tabletText(ctx,vehicle?`${speedValue(telemetry?.speed??0,units)} ${speedUnit(units)}`:'—',x+864,y+55,22,'right');
     tabletText(ctx,vehicle?Math.round(vehicle.battery)+'%':'—',x+432,y+144,38,'center',vehicle?.battery<=20?'#c8151b':'#11af4b',400,170);
     tabletText(ctx,vehicle?(zoneId[telemetry?.field??task?.field]??'—'):'—',x+615,y+144,30,'center','#626666',400,170);
     tabletText(ctx,vehicle?tabletStatus(task,vehicle):'—',x+797,y+144,26,'center','#626666',400,170);
   }
-  tabletText(ctx,data.state.fleet.length+'台设备',128,1169);
-  tabletText(ctx,data.state.tasks.filter(task=>task.status==='running').length+'工作中',243,1169,22,'left','#11af4b');
-  tabletText(ctx,data.state.fleet.filter(vehicle=>vehicle.battery<=20||vehicle.interrupted).length+'警告',357,1169,22,'left','#dd6666');
+  tabletText(ctx,data.state.fleet.length+' units',128,1169);
+  tabletText(ctx,data.state.tasks.filter(task=>task.status==='running').length+' in progress',243,1169,22,'left','#11af4b');
+  tabletText(ctx,data.state.fleet.filter(vehicle=>vehicle.battery<=20||vehicle.interrupted).length+' warnings',405,1169,22,'left','#dd6666');
 }
 
 // Vector_7 from the original 10-1648 Figma artboard, at its native position.
@@ -167,7 +171,12 @@ function drawEquipmentValues(ctx,data) {
   tabletText(ctx,battery+'%',1232,128,22,'right');
   ctx.fillStyle=batteryInk;
   ctx.fillRect(1250.6,112.25,39.2*battery/100,14.5);
-  tabletText(ctx,Number(telemetry?.speed??0).toFixed(1),280,970,43,'center','#3d3d3d');
+  const units=data.settings?.units;
+  tabletText(ctx,speedValue(telemetry?.speed??0,units),280,970,43,'center','#3d3d3d');
+  if(units==='imperial') {
+    ctx.drawImage(ctx.canvas,173,985,68,22,247,985,68,22);
+    tabletText(ctx,speedUnit(units),280,1003,22,'center','#939393');
+  }
   tabletText(ctx,Math.round(task?.progress??0)+'%',592,970,43,'center','#3d3d3d');
   tabletText(ctx,implement?.ptoRpm??settings?.pto?.rpm??'—',909,970,43,'center','#3d3d3d');
   const lift=implement?.lifterPosition??settings?.lifter?.position;
@@ -182,8 +191,8 @@ function drawEquipmentValues(ctx,data) {
   const afsKnown=records.every(item=>item.afs!==undefined);
   const afsHours=records.filter(item=>item.afs).reduce((sum,item)=>sum+(item.workSeconds??0),0)/3600;
   tabletText(ctx,'—',1943,947,21,'right');
-  tabletText(ctx,afsKnown?afsHours.toFixed(2)+'小时':'—',1943,1016,21,'right');
-  tabletText(ctx,Number(vehicle.hours??0).toFixed(2)+'小时',1943,1086,21,'right');
+  tabletText(ctx,afsKnown?afsHours.toFixed(2)+' hr':'—',1943,1016,21,'right');
+  tabletText(ctx,Number(vehicle.hours??0).toFixed(2)+' hr',1943,1086,21,'right');
   tabletText(ctx,'—',1943,1154,21,'right');
   ctx.fillStyle=battery<=20?'#DB3E3E':vehicle.interrupted?'#C48B23':'#A8ABAB';
   ctx.fill(new Path2D(equipmentWarningPath),'evenodd');
@@ -193,16 +202,16 @@ function drawRecordValues(ctx,data) {
   const records=tabletRecords(data);
   for(const [i,item] of records.slice(0,13).entries()) {
     const y=219+i*72;
-    tabletText(ctx,item.status==='done'?'第 '+item.day+' 天':'—',149,y,23,'left','#626262',400,330);
-    tabletText(ctx,jobs[item.kind]?.zh??'—',515,y,23,'left','#777',400,310);
+    tabletText(ctx,item.status==='done'?'Day '+item.day:'—',149,y,23,'left','#626262',400,330);
+    tabletText(ctx,jobs[item.kind]?.name??'—',515,y,23,'left','#777',400,310);
     tabletText(ctx,zoneId[item.field]??item.field,875,y,23);
     tabletText(ctx,'EELITE '+item.vehicle,1235,y,23,'left','#626262',400,330);
     ctx.fillStyle=item.status==='done'?'#d1e6dd':'#ede8dd';
     ctx.beginPath();ctx.roundRect(1598,y-32,140,43,4);ctx.fill();
     tabletText(ctx,tabletStatus(item),1668,y,23,'center',item.status==='done'?'#11af4b':'#a78335',400,130);
   }
-  if(!records.length) tabletText(ctx,'暂无作业记录',149,219,23);
-  tabletText(ctx,records.length+'条记录',128,1169);
+  if(!records.length) tabletText(ctx,'No work records yet',149,219,23);
+  tabletText(ctx,records.length+(records.length===1?' record':' records'),128,1169);
 }
 
 function drawReportMetricTabs(ctx,selected,sourceArt) {
@@ -223,29 +232,29 @@ function drawReportMetric(ctx,metric,item,data) {
   switch(metric) {
     case 'speed': {
       const measured=active?data.fleetTelemetry?.[item.vehicle]?.speed:undefined;
-      label=measured===undefined?'任务设定时速':'当前时速';
+      label=measured===undefined?'Target work speed':'Current speed';
       const speed=measured??item.speed;
-      if(speed!==undefined) value=Number(speed).toFixed(1)+' km/h';
-      note=measured===undefined?'未记录该作业的实测逐垄时速':'实时车辆遥测；未记录逐垄时速';
+      if(speed!==undefined) value=`${speedValue(speed,data.settings?.units)} ${speedUnit(data.settings?.units)}`;
+      note=measured===undefined?'Row-by-row speeds are unavailable for this operation.':'Live vehicle speed. Row-by-row speeds are unavailable.';
       break;
     }
     case 'energy':
-      label='任务电量消耗';
+      label='Battery use';
       if(item.draw!==undefined) value=(item.draw*Math.min(100,item.progress??0)/100).toFixed(1)+'%';
-      note=item.draw===undefined?'未记录该作业的电量消耗':'按任务完成进度累计；未记录 kWh 或逐垄能耗';
+      note=item.draw===undefined?'Battery use is unavailable for this operation.':'Estimated from work progress. Energy in kWh and per-row readings are unavailable.';
       break;
     case 'pto': {
       const measured=active?data.fleetTelemetry?.[item.vehicle]?.implement?.ptoRpm:undefined;
-      label=measured!==undefined?'当前 PTO 转速':active?'当前 PTO 设定':'作业 PTO';
+      label=measured!==undefined?'Current PTO speed':active?'PTO speed setting':'PTO speed';
       const rpm=measured??(active?data.fleetSettings?.[item.vehicle]?.pto?.rpm:undefined);
       if(rpm!==undefined) value=rpm+' rpm';
-      note=measured!==undefined?'实时车辆遥测；未记录逐垄 PTO':active?'车辆控制设定；未记录实测逐垄 PTO':'未记录该历史作业的 PTO 转速';
+      note=measured!==undefined?'Live vehicle reading. Row-by-row PTO readings are unavailable.':active?'Vehicle setting. Row-by-row PTO readings are unavailable.':'PTO speed is unavailable for this operation.';
       break;
     }
     default:
-      label='累计作业时间';
+      label='Total work time';
       if(item.workSeconds!==undefined) value=Number(item.workSeconds).toFixed(1)+' s';
-      note=item.workSeconds===undefined?'该作业未记录用时':'任务累计运行时间；未记录逐垄用时';
+      note=item.workSeconds===undefined?'Work time is unavailable for this operation.':'Total operating time. Per-row timings are unavailable.';
   }
   tabletText(ctx,label,1060,620,29,'center','#626666',400,1200);
   tabletText(ctx,value,1060,756,86,'center','#3d3d3d',500,1500);
@@ -258,17 +267,17 @@ function drawReportValues(ctx,data,sourceArt) {
   const records=tabletRecords(data);
   const item=records.find(record=>String(record.id)===String(data.selectedReport))??records.find(record=>record.field===data.selectedField)??records[0];
   if(!item) {
-    tabletText(ctx,'暂无作业记录',1000,123,28,'center');
+    tabletText(ctx,'No work records yet',1000,123,28,'center');
     for(const x of [512,836,1190,1523,1832]) tabletText(ctx,'—',x,237,48,'center','#3d3d3d',500,280);
-    tabletText(ctx,'完成一次作业后查看报告',1060,742,26,'center');
+    tabletText(ctx,'Complete an operation to view its report.',1060,742,26,'center',undefined,400,900);
     return;
   }
   const day=item.day??item.startedDay;
-  tabletText(ctx,`EELITE ${item.vehicle} · ${day===undefined?'待启动':'第 '+day+' 天'}`,1000,123,28,'center','#3d3d3d',400,1000);
+  tabletText(ctx,`EELITE ${item.vehicle} · ${day===undefined?'Pending':'Day '+day}`,1000,123,28,'center','#3d3d3d',400,1000);
   tabletText(ctx,zoneId[item.field]??item.field,512,237,52,'center','#3d3d3d',600,260);
-  tabletText(ctx,jobs[item.kind]?.zh??'—',836,237,43,'center','#3d3d3d',600,280);
+  tabletText(ctx,jobs[item.kind]?.name??'—',836,237,43,'center','#3d3d3d',600,280);
   const area=item.area??data.state.fields.find(field=>field.id===item.field)?.area??0;
-  tabletText(ctx,(area*Math.min(100,item.progress??0)/100).toFixed(1)+' ha',1190,237,44,'center','#3d3d3d',600,280);
+  tabletText(ctx,areaValue(area*Math.min(100,item.progress??0)/100,data.settings?.units),1190,237,44,'center','#3d3d3d',600,280);
   tabletText(ctx,item.workSeconds===undefined?'—':(item.workSeconds/60).toFixed(1)+' min',1523,237,42,'center','#3d3d3d',600,280);
   tabletText(ctx,tabletStatus(item),1832,237,42,'center',item.status==='done'?'#11af4b':'#626666',600,280);
   const rows=item.rows??[];
@@ -288,13 +297,14 @@ function drawReportValues(ctx,data,sourceArt) {
         ctx.beginPath();ctx.moveTo(280,y);ctx.lineTo(280+(1924-280)*coverage,y);ctx.stroke();
       }
     }
-  } else tabletText(ctx,'暂无逐垄轨迹',1060,742,26,'center');
-  tabletText(ctx,`作业进度 ${Math.round(item.progress??0)}%${rows.length?' · 已选 '+rows.length+' 垄':''}`,174,1157,22,'left','#7f8787',400,1200);
+  } else tabletText(ctx,'No row coverage recorded',1060,742,26,'center',undefined,400,900);
+  tabletText(ctx,`Work progress ${Math.round(item.progress??0)}%${rows.length?' · '+rows.length+(rows.length===1?' row selected':' rows selected'):''}`,174,1157,22,'left','#7f8787',400,1200);
 }
 
 function tabletValueKey(frame,data) {
   if (frame === 'fields') return [frame];
-  return [frame,data.selectedField,data.selectedVehicle,data.selectedReport,data.reportMetric,data.state.day,
+  return [frame,data.selectedField,data.selectedVehicle,data.selectedEmployee,data.selectedReport,data.reportMetric,data.state.day,
+    data.settings?.units,data.statsMetric,data.readings,
     data.state.fleet.map(vehicle=>[vehicle.id,Math.round(vehicle.battery),vehicle.hours,vehicle.interrupted,
       data.fleetTelemetry?.[vehicle.id],data.fleetSettings?.[vehicle.id]??vehicle.hmi]),
     data.state.fields.map(field=>[field.id,field.area]),
@@ -324,6 +334,12 @@ function highlightPlot(ctx, frame, selectedField) {
 }
 
 function drawLiveValues(ctx, frame, data, reportSourceArt) {
+  if (Object.hasOwn(extraFrames, frame)) {
+    ctx.save();
+    drawExtraView(ctx, frame, data, tabletText, tabletStatus, zoneId);
+    ctx.restore();
+    return;
+  }
   const paint={fleet:drawFleetValues,equipment:drawEquipmentValues,records:drawRecordValues,report:drawReportValues}[frame];
   if(paint) {ctx.save();paint(ctx,data,reportSourceArt);ctx.restore();return;}
   const slot=tabletZoneLabels[frame];
@@ -333,10 +349,11 @@ function drawLiveValues(ctx, frame, data, reportSourceArt) {
   const changedLabel=label && label!==slot.original;
   const completed=frame==='fieldComplete';
   const task=completed?completedFieldRecord(data):fieldTask(data.state,data.selectedField);
-  if(!changedLabel && !task) return;
+  const mapOnly=data.state.fields.find(field=>field.id===data.selectedField)?.mapOnly;
+  if(!changedLabel && !task && !mapOnly) return;
 
   ctx.save();
-  ctx.font='400 22px "Inter", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+  ctx.font='400 22px "Inter", Arial, sans-serif';
   ctx.textAlign='left';
   ctx.textBaseline='alphabetic';
   const valueX=1678;
@@ -350,20 +367,26 @@ function drawLiveValues(ctx, frame, data, reportSourceArt) {
   if(task) {
     const status=tabletStatus(task)+(task.status==='running'?' '+Math.round(task.progress)+'%':'');
     const start=task.startedDay??task.day;
-    const values=['EELITE '+task.vehicle,status,start===undefined?'—':`第 ${start} 天`,
-      task.workSeconds===undefined?'—':(task.workSeconds/60).toFixed(1)+' 分钟',jobs[task.kind]?.zh??'—'];
+    const values=['EELITE '+task.vehicle,status,start===undefined?'—':`Day ${start}`,
+      task.workSeconds===undefined?'—':(task.workSeconds/60).toFixed(1)+' min',jobs[task.kind]?.name??'—'];
     const baselines=completed?[442,508,574,640,706]:[289,355,421,487,553];
     if(completed) tabletText(ctx,`${Math.round(task.progress)}%`,1680,232,58,'center','#2e3334',400,154);
     ctx.textAlign='left';
-    ctx.font='400 22px "Inter", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.font='400 22px "Inter", Arial, sans-serif';
     ctx.fillStyle='#777';
     values.forEach((value,i)=>ctx.fillText(value,valueX,baselines[i],230));
+  }
+  if(mapOnly) {
+    ctx.fillStyle='#fff';
+    ctx.fillRect(1563,610,340,94);
+    tabletText(ctx,'No operation data',1680,660,21,'center','#626666',600,230);
   }
   ctx.restore();
 }
 
 const viewLabels = {
-  fields: 'Field map', fleet: 'Equipment fleet', records: 'Work records',
+  fields: 'Field map', fleet: 'Equipment fleet', people: 'Employees',
+  records: 'Work records', statistics: 'Statistics', settings: 'Settings',
 };
 const metricLabels = {
   work: 'Work coverage', speed: 'Speed', energy: 'Energy use', pto: 'PTO speed', time: 'Work time',
@@ -373,7 +396,7 @@ function controlLabel(control) {
   const {action, value} = control;
   switch (action) {
     case 'tablet-view': return viewLabels[value];
-    case 'field': return `Field ${value} · Zone ${zoneId[value]}`;
+    case 'field': return parcelLabels[value];
     case 'vehicle': return `Open EELITE ${value}`;
     case 'dispatch': return 'Dispatch a new task';
     case 'report-metric': return metricLabels[value];
@@ -382,11 +405,19 @@ function controlLabel(control) {
 }
 
 function displayTargets(frame, data) {
-  const targets = tabletTargets[frame].flatMap(control => {
+  const mapOnly=data.state.fields.find(field=>field.id===data.selectedField)?.mapOnly;
+  const targets = (tabletTargets[frame] ?? rail).flatMap(control => {
+    if (mapOnly && control.action === 'dispatch') return [];
     if (control.action !== 'field-report') return [control];
     const record = completedFieldRecord(data);
     return record ? [{...control, action:'tablet-report', value:record.id, label:'Open completed work report'}] : [];
   });
+  for (const control of extraControls(frame, data)) {
+    const sx=tabletSize.measureWidth/tabletSize.width;
+    const sy=tabletSize.measureHeight/tabletSize.height;
+    const {x,y,width,height,action,value,label}=control;
+    targets.push({...target(x*sx,y*sy,(x+width)*sx,(y+height)*sy,action,value),label});
+  }
   if (frame === 'records') {
     const scale = tabletSize.measureHeight / tabletSize.height;
     tabletRecords(data).slice(0, 13).forEach((record, index) => {
@@ -412,7 +443,8 @@ function controlBounds(control) {
   }
   const px = 100 / tabletSize.measureWidth;
   const py = 100 / tabletSize.measureHeight;
-  return {left:x1 * px, top:y1 * py, width:(x2 - x1) * px, height:(y2 - y1) * py};
+  const polygon = control.points?.map(([x,y]) => `${(x-x1)/(x2-x1)*100}% ${(y-y1)/(y2-y1)*100}%`).join(', ');
+  return {left:x1 * px, top:y1 * py, width:(x2 - x1) * px, height:(y2 - y1) * py, polygon};
 }
 
 export function createTabletScreen(canvas, onFrame, onError) {
@@ -434,7 +466,12 @@ export function createTabletScreen(canvas, onFrame, onError) {
     const changedFrame = frame !== shownFrame;
     if (!changedFrame && values === drawnValues) return;
 
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (frame === 'statistics') {
+      const top = data.statsMetric === 'precipitation' ? canvas.height : 0;
+      ctx.drawImage(image, 0, top, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    }
     drawLiveValues(ctx, frame, data, reportSourceArt);
     shownFrame = frame;
     drawnValues = values;
@@ -463,7 +500,7 @@ export function createTabletScreen(canvas, onFrame, onError) {
     image.onload = () => show(frame, image);
     image.onerror = () => {
       assets.delete(frame);
-      if (frame === requestedFrame) onError?.(new Error(`Unable to load XPLOW frame ${frameIds[frame]}.`), frame);
+      if (frame === requestedFrame) onError?.(new Error(`Unable to load XPLOW frame ${frameIds[frame] ?? frame}.`), frame);
     };
     image.src = new URL(`./frames/${liveArtboards[frame]}`, import.meta.url).href;
     return image;
