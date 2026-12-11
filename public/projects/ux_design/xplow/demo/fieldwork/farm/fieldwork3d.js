@@ -461,7 +461,9 @@ function updateCameraNearPlane(overview = viewMode==='farm' && !mounted) {
 }
 
 function updateCameraFraming() {
-  const shift = frameForTablet && viewMode==='farm' && viewport.clientWidth>720 ? clamp((camera.aspect-1.10)*14,0,11.7) : 0;
+  const viewWidth = camera.getFilmWidth()*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
+  const tabletShare = THREE.MathUtils.smoothstep(camera.aspect,1.15,2.05)*.58;
+  const shift = frameForTablet && viewMode==='farm' && viewport.clientWidth>720 ? viewWidth*tabletShare : 0;
   if (camera.filmOffset === shift) return;
   camera.filmOffset=shift;
   camera.updateProjectionMatrix();
