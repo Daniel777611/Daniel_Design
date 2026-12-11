@@ -40,6 +40,8 @@ div.videoContainer {
 }
 
 .demoWorkspace {
+    --stage-height: calc(100svh - var(--portfolio-header-height));
+    --controls-clearance: 3.75rem;
     position: relative;
     isolation: isolate;
     width: 100%;
@@ -49,11 +51,13 @@ div.videoContainer {
 }
 
 .demoWorkspace:fullscreen {
+    --stage-height: 100dvh;
     width: 100%;
     height: 100%;
 }
 
 .demoWorkspace[data-expanded='true'] {
+    --stage-height: 100dvh;
     position: fixed;
     z-index: 1000;
     inset: 0;
@@ -93,7 +97,7 @@ div.videoContainer {
     position: absolute;
     z-index: 2;
     left: 63%;
-    top: 50%;
+    top: calc((100% - var(--controls-clearance)) / 2);
     width: min(55vw, 58.75rem, 110vh);
     width: min(55vw, 58.75rem, 110svh);
     max-width: calc(100% - 1.5rem);
@@ -114,7 +118,7 @@ div.videoContainer {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    max-height: inherit;
+    max-height: max(8rem, calc(var(--stage-height) - var(--controls-clearance) - 1rem));
     padding: 0 clamp(.4rem, 1vw, .7rem) clamp(.4rem, 1vw, .7rem);
     border: 1px solid #454b48;
     border-radius: clamp(.75rem, 1.8vw, 1.35rem);
@@ -398,6 +402,12 @@ div.videoContainer {
 
     .demoViewport[data-enlarged='true'] .demoScreen {
         min-width: 42rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .demoWorkspace {
+        --controls-clearance: 6.75rem;
     }
 }
 

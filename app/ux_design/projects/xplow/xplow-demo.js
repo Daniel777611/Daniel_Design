@@ -52,9 +52,10 @@ function clampTablet(position, stage, tablet) {
         const margin = Math.min(10, Math.max(0, available / 2));
         return Math.min(Math.max(margin, value), Math.max(margin, available - margin));
     };
+    const toolbar = stage.querySelector('[aria-label="Farm view controls"]');
     return {
         left: clamp(position.left, stage.clientWidth - tablet.offsetWidth),
-        top: clamp(position.top, stage.clientHeight - tablet.offsetHeight),
+        top: clamp(position.top, stage.clientHeight - tablet.offsetHeight - toolbar.offsetHeight - 12),
     };
 }
 
