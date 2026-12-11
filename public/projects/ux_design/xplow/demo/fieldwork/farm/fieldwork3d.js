@@ -378,7 +378,7 @@ function fitFarmOverview() {
   const points=parcelLayout.flatMap(parcel=>parcel.polygon);
   const center=world.overviewCenter??{x:0,z:-199};
   const target=orbit.target.set(center.x,0,center.z);
-  const direction=new THREE.Vector3(.29,.72,.63).normalize();
+  const direction=new THREE.Vector3(.69,.72,.31).normalize();
   camera.position.copy(target).add(direction);
   camera.lookAt(target);
   const inverse=camera.quaternion.clone().invert();
