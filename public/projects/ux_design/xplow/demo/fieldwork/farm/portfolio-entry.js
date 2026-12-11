@@ -1,5 +1,14 @@
 const loading = document.getElementById('loading');
-if (window.parent !== window) document.getElementById('tablet-button').hidden = true;
+if (window.parent !== window) {
+  document.getElementById('tablet-button').hidden = true;
+  const frame = window.frameElement;
+  if (frame) window.addEventListener('wheel', event => {
+    if (event.ctrlKey || !event.deltaY || frame.ownerDocument.fullscreenElement || frame.closest('[data-expanded="true"]')) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.parent.innerHeight : 1;
+    event.preventDefault();
+    window.parent.scrollBy({top:event.deltaY*unit,behavior:'instant'});
+  }, {passive:false});
+}
 
 try {
   const { init } = await import('./fieldwork3d.js');

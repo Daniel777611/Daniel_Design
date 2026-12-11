@@ -300,6 +300,11 @@ export default function XplowDemo() {
         if (runtime?.api) runtime.draw(runtime.api.view(mode));
     }
 
+    function zoomFarm(direction) {
+        takeControl();
+        runtimeRef.current?.api?.zoom?.(direction);
+    }
+
     async function toggleFullscreen() {
         const stage = workspaceRef.current;
         if (document.fullscreenElement === stage) {
@@ -337,6 +342,10 @@ export default function XplowDemo() {
                         onClick={() => setFarmView('farm')}>Overview</button>
                     <button className={styles.farmViewButton} type="button" disabled={!ready}
                         onClick={() => setFarmView('follow')}>{selectedVehicle ? `Follow ${selectedVehicle}` : 'Follow vehicle'}</button>
+                    <button className={styles.farmViewButton} type="button" disabled={!ready} aria-label="Zoom out" title="Zoom out"
+                        onClick={() => zoomFarm(-1)}>−</button>
+                    <button className={styles.farmViewButton} type="button" disabled={!ready} aria-label="Zoom in" title="Zoom in"
+                        onClick={() => zoomFarm(1)}>+</button>
                     <button className={styles.tourButton} type="button" disabled={!ready} onClick={toggleTour}>
                         {playing ? 'Pause tour' : 'Play tour'}
                     </button>

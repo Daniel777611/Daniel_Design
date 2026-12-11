@@ -210,10 +210,13 @@ export function init(productStream, {initialView='product'} = {}) {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.domElement.tabIndex = 0;
-  renderer.domElement.setAttribute('aria-label','EELITE 3D experience. Drag to rotate and scroll to zoom.');
+  const embedded = window.parent !== window;
+  renderer.domElement.setAttribute('aria-label',embedded ? 'EELITE farm. Drag to rotate and use the zoom buttons.' : 'EELITE 3D experience. Drag to rotate and scroll to zoom.');
   viewport.append(renderer.domElement);
   orbit=new OrbitControls(camera,renderer.domElement);
   orbit.enableDamping=true;
+  orbit.enableZoom=!embedded;
+  if (embedded) orbit.mouseButtons.MIDDLE=null;
   orbit.dampingFactor=.075;
   orbit.maxPolarAngle=Math.PI*.485;
   orbit.minDistance=3.8;
@@ -352,6 +355,17 @@ export function init(productStream, {initialView='product'} = {}) {
         else if(mode==='follow') followSelectedVehicle();
         else if(['product','farm','walk'].includes(mode)) setView(mode);
         return screenInfo();
+      },
+      zoom(direction) {
+        if (direction!==1 && direction!==-1) return;
+        if (mounted || viewMode!=='farm') setView('farm');
+        if (!orbit.enabled || renderer.xr.isPresenting) return;
+        followDelta.subVectors(camera.position,orbit.target);
+        const distance=followDelta.length();
+        const next=clamp(distance*(direction===1 ? .79 : 1/.79),orbit.minDistance,orbit.maxDistance);
+        camera.position.copy(orbit.target).addScaledVector(followDelta,next/Math.max(.001,distance));
+        orbit.update();
+        updateCameraNearPlane();
       },
     };
     window.dispatchEvent(new Event('fieldwork-ready'));
