@@ -1,4 +1,5 @@
 const loading = document.getElementById('loading');
+if (window.parent !== window) document.getElementById('tablet-button').hidden = true;
 
 try {
   const { init } = await import('./fieldwork3d.js');

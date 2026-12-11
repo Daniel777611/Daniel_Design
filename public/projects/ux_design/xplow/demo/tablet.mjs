@@ -350,7 +350,8 @@ function drawLiveValues(ctx, frame, data, reportSourceArt) {
   const completed=frame==='fieldComplete';
   const task=completed?completedFieldRecord(data):fieldTask(data.state,data.selectedField);
   const mapOnly=data.state.fields.find(field=>field.id===data.selectedField)?.mapOnly;
-  if(!changedLabel && !task && !mapOnly) return;
+  const selectedTractor=!completed&&!task&&!mapOnly&&data.selectedVehicle;
+  if(!changedLabel && !task && !mapOnly && !selectedTractor) return;
 
   ctx.save();
   ctx.font='400 22px "Inter", Arial, sans-serif';
@@ -381,6 +382,9 @@ function drawLiveValues(ctx, frame, data, reportSourceArt) {
     ctx.fillRect(1563,610,340,94);
     tabletText(ctx,'No operation data',1680,660,21,'center','#626666',600,230);
   }
+  if(selectedTractor) {
+    tabletText(ctx,`Selected tractor: EELITE ${selectedTractor}`,1680,597,20,'center','#52605a',500,340);
+  }
   ctx.restore();
 }
 
@@ -407,7 +411,9 @@ function controlLabel(control) {
 function displayTargets(frame, data) {
   const mapOnly=data.state.fields.find(field=>field.id===data.selectedField)?.mapOnly;
   const targets = (tabletTargets[frame] ?? rail).flatMap(control => {
-    if (mapOnly && control.action === 'dispatch') return [];
+    if (control.action === 'dispatch') {
+      return mapOnly ? [] : [{...control,label:`Create task with EELITE ${data.selectedVehicle}`}];
+    }
     if (control.action !== 'field-report') return [control];
     const record = completedFieldRecord(data);
     return record ? [{...control, action:'tablet-report', value:record.id, label:'Open completed work report'}] : [];

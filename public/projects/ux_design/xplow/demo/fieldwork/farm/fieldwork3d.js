@@ -800,8 +800,21 @@ function handleScreen(hit) {
         report('This mapped parcel has no operational setup.');
         return;
       }
-      const t=game.dispatch(state,fieldId,vehicleId,game.availableJob(field)==='seed'?cropId:field.crop);
-      if (!t) {report('Unable to dispatch. Check the field and the selected vehicle’s availability and battery.');return;}
+      if(game.fieldTask(state,fieldId)) {
+        report(`Zone ${originalZones[fieldId]} already has an active task.`);
+        return;
+      }
+      if(taskFor(vehicleId)) {
+        report(`EELITE ${vehicleId} is already assigned. Select an available tractor in Fleet.`);
+        return;
+      }
+      const kind=game.availableJob(field);
+      if(!kind) {
+        report('No work is currently available on this parcel.');
+        return;
+      }
+      const t=game.dispatch(state,fieldId,vehicleId,kind==='seed'?cropId:field.crop);
+      if (!t) {report('Unable to dispatch. Check the tractor battery and available balance.');return;}
       report(`${t.vehicle} assigned to Zone ${originalZones[t.field] ?? t.field} for ${game.jobs[t.kind].name.toLowerCase()}.`);
       break;
     }
@@ -929,7 +942,7 @@ function connectInput() {
     if(event.code==='KeyO') setView('product');
     if(event.code==='KeyM') setView('farm');
     if(event.code==='KeyF') setView('walk');
-    if (event.code==='KeyT') showTablet(!tabletOpen);
+    if (event.code==='KeyT'&&!$('tablet-button').hidden) showTablet(!tabletOpen);
     if (event.code==='KeyE'&&!tabletOpen&&!hmiFocus) mount();
     if (event.code==='KeyH'&&mounted&&!tabletOpen) setFocus(!hmiFocus);
     if (event.code==='KeyY'&&!tabletOpen&&!hmiFocus) startOutsideAfs();
