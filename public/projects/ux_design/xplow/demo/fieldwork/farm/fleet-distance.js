@@ -25,6 +25,8 @@ export function fleetDistance(renderer) {
     mesh.name='EELITE • distant camera cache';
     rig.root.add(mesh);
     const snapshot=rig.body.clone(true);
+    // The full rig is hidden before the first distant pass. Its clone must render.
+    snapshot.visible=true;
     snapshot.traverse(node=>{
       if(!node.isMesh)return;
       // This isolated render has no transmission background or shadow receiver.
