@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {sunDirection as keyDirection,horizonMaterial,texture} from './dusk-sky.js';
+import {dusk} from './sunset-rig.js';
 import {parcelLayout} from '../../parcel-layout.mjs';
 import {createValleyLandscape} from './valley-landscape.js';
 import {addFarmBuildings} from './farm-buildings.js';
@@ -38,9 +40,7 @@ const overviewCenter = {
   x:(Math.min(...mapCorners.map(point=>point.x))+Math.max(...mapCorners.map(point=>point.x)))/2,
   z:(Math.min(...mapCorners.map(point=>point.z))+Math.max(...mapCorners.map(point=>point.z)))/2,
 };
-const horizonColor = new THREE.Color(0x9eabb1);
-const skyColor = new THREE.Color(0x477eac);
-const keyDirection = new THREE.Vector3(-.58, .67, .46).normalize();
+const horizonColor = new THREE.Color(0xdcae94);
 
 export function groundHeight() {
   return 0;
@@ -95,75 +95,11 @@ function instanced(geometry, material, items, shadows = true) {
   return batch;
 }
 
-function horizonMaterial(probe = false) {
-  return new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    toneMapped: probe,
-    uniforms: {
-      probe: {value: probe ? 1 : 0},
-      horizonColor: {value: horizonColor},
-      skyColor: {value: skyColor},
-      sunDirection: {value:keyDirection},
-    },
-    vertexShader: `
-      varying vec3 ray;
-      void main() {
-        ray = position;
-        vec4 point = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-        gl_Position = point.xyww;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 ray;
-      uniform float probe;
-      uniform vec3 horizonColor;
-      uniform vec3 skyColor;
-      uniform vec3 sunDirection;
-
-      float hash(vec2 p) {
-        p = fract(p * vec2(.1031,.11369));
-        p += dot(p, p.yx + 33.33);
-        return fract((p.x + p.y) * p.x);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        vec2 u = f*f*(3.0-2.0*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
-          mix(hash(i+vec2(0,1)),hash(i+1.0),u.x),u.y);
-      }
-      float clouds(vec2 p) {
-        return noise(p)*.55 + noise(p*2.07+9.0)*.26 + noise(p*4.28-14.0)*.13 + noise(p*8.33+23.0)*.06;
-      }
-      void main() {
-        vec3 direction = normalize(ray);
-        float height = smoothstep(-0.015, 0.56, direction.y);
-        float sunward = max(dot(direction, sunDirection), 0.0);
-        vec3 color = mix(horizonColor, skyColor, height);
-        color += vec3(.16,.1,.055)*pow(sunward,9.0)*smoothstep(0.0,.45,direction.y);
-        if (probe > 0.5) {
-          color = mix(vec3(.096,.083,.052),color*1.5,smoothstep(-.29,.27,direction.y));
-        } else {
-          vec2 cloudPlane = direction.xz * vec2(2.0,3.8) / max(.095,direction.y) + vec2(3.0,-1.6);
-          float density = clouds(cloudPlane);
-          float cloud = smoothstep(.43,.68,density)*smoothstep(.018,.16,direction.y);
-          vec3 litCloud = mix(vec3(.54,.61,.67), vec3(.90,.87,.80), smoothstep(.42,.74,density)+.07*sunward);
-          color = mix(color,litCloud,cloud*.69);
-          color += vec3(.9,.65,.36) * pow(sunward,4200.0);
-        }
-        gl_FragColor = vec4(color, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-}
-
 function addLighting(scene) {
   scene.background = horizonColor;
-  scene.fog = new THREE.Fog(horizonColor, 160, 780);
-  const hemisphere = new THREE.HemisphereLight(0xd6e6f4, 0x887353, 1.18);
-  const sun = new THREE.DirectionalLight(0xffe9ce, 2.35);
+  scene.fog = new THREE.Fog(horizonColor, 38, 746);
+  const hemisphere = new THREE.HemisphereLight(0xe2e6ff, 0xba8c74, 1.47);
+  const sun = new THREE.DirectionalLight(0xffc580, dusk.lux/8200);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const half = 23;
@@ -173,16 +109,41 @@ function addLighting(scene) {
   sun.shadow.bias = -.00008;
   sun.shadow.radius = 3;
   sun.shadow.intensity = .73;
-  const fill = new THREE.DirectionalLight(0xd1e2ed, .28);
+  const fill = new THREE.DirectionalLight(0xd1d7ff, .45);
   fill.position.set(25, 17, -20);
   scene.add(hemisphere, sun, sun.target, fill);
 
   const skyGeometry = new THREE.SphereGeometry(1, 24, 12);
   const sky = new THREE.Mesh(skyGeometry, horizonMaterial());
-  sky.name = 'Valley sky and scattered clouds';
+  sky.name = 'Valley • last light';
   sky.frustumCulled = false;
   sky.renderOrder = -10;
   scene.add(sky);
+
+  // A tiny distribution of forward scattering around the sun, in view space.
+  // Keep it depth-tested, so objects in the immediate foreground can occlude it.
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.ShaderMaterial({
+    depthWrite:false,transparent:true,blending:THREE.AdditiveBlending,toneMapped:false,
+    uniforms:{solar:{value:keyDirection}},
+    vertexShader:`
+      uniform vec3 solar;
+      varying vec2 disk;
+      void main(){
+        disk=position.xy*2.;
+        vec3 center=mat3(viewMatrix)*solar;
+        gl_Position=projectionMatrix*vec4((center+vec3(position.xy*.82,0.))*33.,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 disk;
+      void main(){
+        float r=length(disk);
+        float mist=(1.-smoothstep(.08,1.,r))*(.055+.175*exp(-r*4.)+.142*exp(-r*13.));
+        gl_FragColor=vec4(1.,.53,.20,mist);
+      }`
+  }));
+  glow.frustumCulled=false;
+  glow.renderOrder=12;
+  scene.add(glow);
 
   const reflectionScene = new THREE.Scene();
   const reflectionSky = new THREE.Mesh(skyGeometry, horizonMaterial(true));
@@ -210,9 +171,9 @@ function addLighting(scene) {
   })) + 12) / 8) * 8;
   let mainCamera;
   let wideShadow = false;
-  let lastShadowFrame = -1;
   let lastX = Infinity;
   let lastY = Infinity;
+  let lastZ = Infinity;
   function updateLightFocus(position) {
     mainCamera ??= scene.children.find(object=>object.isCamera);
     const wide = Boolean(mainCamera && mainCamera.position.distanceToSquared(position) > (wideShadow ? 84 : 105) ** 2);
@@ -220,26 +181,25 @@ function addLighting(scene) {
     const lightDistance = wide ? overheadHalf * 1.65 : 66;
     const texel = extent * 16 / sun.shadow.mapSize.x;
     const focus = wide ? overheadCenter : position;
+    const z = Math.round(focus.dot(keyDirection)/8)*8;
     const x = Math.round(focus.dot(right)/texel)*texel;
     const y = Math.round(focus.dot(up)/texel)*texel;
-    // Full-farm shadows are small on screen. Refresh that replay-wide map at
-    // roughly six times a second and keep the original local update cadence.
-    const shadowFrame = wide ? Math.floor(performance.now()/168) : -1;
-    if (x === lastX && y === lastY && wide === wideShadow && shadowFrame === lastShadowFrame) return false;
+    // The wide map only contains static shadows. Moving machines retain contact shadows.
+    if (x === lastX && y === lastY && z===lastZ && wide === wideShadow) return false;
     if (wide !== wideShadow) {
       Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,far:wide?lightDistance*2.1:130});
       sun.shadow.camera.updateProjectionMatrix();
       sun.shadow.autoUpdate = !wide;
       sun.shadow.normalBias = wide ? .045 : .006;
       // Preserve parcel contrast and give the farther ridges aerial perspective.
-      scene.fog.near = wide ? 260 : 160;
-      scene.fog.far = wide ? 920 : 780;
+      scene.fog.near = wide ? 325 : 35;
+      scene.fog.far = wide ? 1020 : 746;
       wideShadow = wide;
     }
-    lastShadowFrame = shadowFrame;
     lastX = x;
     lastY = y;
-    sun.target.position.copy(right).multiplyScalar(x).addScaledVector(up, y);
+    lastZ=z;
+    sun.target.position.copy(right).multiplyScalar(x).addScaledVector(up,y).addScaledVector(keyDirection,z);
     sun.position.copy(sun.target.position).addScaledVector(keyDirection,lightDistance);
     sun.shadow.needsUpdate = true;
     return true;
@@ -255,7 +215,7 @@ function fadeTexture(shadow = false) {
     const u = (x + .5) / size;
     const v = (y + .5) / size;
     const radius = Math.hypot((u - .5) * 2, (v - .5) * 2);
-    const alpha = shadow ? Math.max(0, Math.exp(-radius * radius * 4) - .018) * .14 :
+    const alpha = shadow ? Math.max(0, Math.exp(-radius * radius * 4) - .018) * .32 :
       Math.min(1, v * 7, (1 - v) * 7) * .62;
     const offset = (y * size + x) * 4;
     pixels.set(shadow ? [53, 70, 58, Math.round(alpha * 255)] : [255, 255, 255, Math.round(alpha * 255)], offset);
@@ -269,7 +229,7 @@ function fadeTexture(shadow = false) {
 
 const surfaceLoader = new THREE.TextureLoader();
 const textureRoot = new URL('../assets/farm/',import.meta.url);
-const parcelColors = [0xb5a48c,0x9a9278,0xc0ad92,0xa59071,0xaa9a81,0xb7a689];
+const parcelColors = [0xe6d3ae,0xd1ca95,0xf5deae,0xe2b583,0xddc8a1,0xecd5b2];
 
 function loadFieldTextures(name) {
   const map = surfaceLoader.load(new URL(name+'-color.webp',textureRoot).href);
@@ -291,7 +251,7 @@ function makeFieldSurface(plot, landTexture, index) {
   const width = (distance(farLeft,farRight)+distance(nearLeft,nearRight))/2;
   const length = (distance(farLeft,nearLeft)+distance(farRight,nearRight))/2;
   const drySoil = new THREE.Color(parcelColors[index%parcelColors.length]);
-  const rowTint = new THREE.Color(farmSoil ? 0xd6b998 : 0x969679);
+  const rowTint = new THREE.Color(farmSoil ? 0xd6b998 : 0xb4c481);
   const tint = new THREE.Color();
   const sample = farmSoil ? 11 : 3.1;
   for (let i=0; i<position.count; i++) {
@@ -320,9 +280,10 @@ function addLandscape(scene, nativeObjects) {
   const soil = loadFieldTextures('soil');
   const meadow = loadFieldTextures('meadow');
   const nearParcels = Math.max(...mapCorners.map(point=>point.z));
-  const valley = createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects});
+  const valley = createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects,fieldAt});
   const buildings = addFarmBuildings(scene,valley.serviceYard,valley.roadZ,soil,nativeObjects?.Buildings);
 
+  buildings.push({x:-153.4,z:-118,halfWidth:5.75,halfDepth:5.6});
   const cue = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 25), new THREE.MeshBasicMaterial({
     color: 0x78bc90, map: fadeTexture(), transparent: true, depthWrite: false,
   }));
@@ -465,7 +426,18 @@ function addOrchard(scene) {
     foliageGeometry(711, 81, 2.7, 5),
     foliageGeometry(711, 35, 3.5, 4),
   ];
-  const levels = [0,15,38,78,155];
+  const levels = [0,13,28,52,93];
+  const distantTrees=new THREE.Group();
+  // Three views of a baked crown cover the orchard from above and from the sides.
+  const farLeaf=new THREE.MeshBasicMaterial({map:texture('broadleaf'),color:0x9eae71,
+    alphaTest:.28,side:THREE.DoubleSide});
+  for(const [angle,tilt] of [[0,0],[Math.PI/2,0],[0,-Math.PI/2]]){
+    const group=trees.map(tree=>({x:tree.x,y:tree.scale*(tilt?2.58:1.93),z:tree.z,
+      sx:tree.scale*3.28,sy:tree.scale*(tilt?2.9:3.78),sz:1,angle:tree.angle+angle,pitch:tilt}));
+    distantTrees.add(instanced(new THREE.PlaneGeometry(1,1),farLeaf,group,false));
+  }
+  const highDetail=new THREE.Group();
+  scene.add(highDetail,distantTrees);
   let batches = 0;
   for (const row of rows) for (let start = 0; start < row.length; start += 8) {
     const chunk = row.slice(start,start+8);
@@ -480,7 +452,7 @@ function addOrchard(scene) {
       lod.addLevel(leaves, levels[level], .16);
       batches++;
     }
-    scene.add(lod);
+    highDetail.add(lod);
   }
 
   const trunks = [];
@@ -507,9 +479,9 @@ function addOrchard(scene) {
   }
   const branchGeometry = new THREE.CylinderGeometry(.62, 1, 1, 7, 1);
   const bark = surface(0x665944);
-  scene.add(instanced(branchGeometry, bark, trunks));
-  scene.add(instanced(branchGeometry, bark, limbs));
-  const contacts = trees.map(tree => ({x: tree.x, z: tree.z, y: .017, sx: 3.5 * tree.scale, sy: 3.5 * tree.scale, angle: tree.angle}));
+  highDetail.add(instanced(branchGeometry, bark, trunks));
+  highDetail.add(instanced(branchGeometry, bark, limbs));
+  const contacts = trees.map(tree => ({x: tree.x, z: tree.z, y: .073, sx: 3.5 * tree.scale, sy: 3.5 * tree.scale, angle: tree.angle}));
   const contactGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   // Plane geometry lies in XZ, so its scale uses the horizontal X/Z axes.
   for (const contact of contacts) {
@@ -519,14 +491,20 @@ function addOrchard(scene) {
   scene.add(instanced(contactGeometry, new THREE.MeshBasicMaterial({
     map: fadeTexture(true), transparent: true, depthWrite: false,
   }), contacts, false));
-  // Preserve a readable 45° silhouette in the farm overview, where the finest
+  // Preserve a low-sun silhouette in the farm overview, where the finest
   // canopy LODs no longer cast individual leaf-map shadows.
-  const distantShadows = trees.map(tree=>({x:tree.x+.92*tree.scale,z:tree.z-.67*tree.scale,y:.013,
-    sx:4.7*tree.scale,sz:2.5*tree.scale,angle:.63}));
+  const distantShadows = trees.map(tree=>({x:tree.x+.79*tree.scale,z:tree.z+3.18*tree.scale,y:.079,
+    sx:2.4*tree.scale,sz:7.4*tree.scale,angle:.24}));
   scene.add(instanced(contactGeometry,new THREE.MeshBasicMaterial({
     map:fadeTexture(true),transparent:true,depthWrite:false,color:0x716648,
   }),distantShadows,false));
-  return {treeCount: trees.length, canopyBatches: batches, canopyTrianglesPerTree: geometries.map(geometry => geometry.attributes.position.count / 3)};
+  function focusOrchard(eye,riverView=false) {
+    const distance=Math.max(eye.y,Math.abs(eye.x)-127,eye.z-14,-eye.z-395);
+    highDetail.visible=!(riverView&&eye.x<-140)&&distance<(highDetail.visible?94:84);
+    distantTrees.visible=!highDetail.visible;
+  }
+  focusOrchard(new THREE.Vector3(0,180,0));
+  return {focusOrchard,treeCount: trees.length, canopyBatches: batches, canopyTrianglesPerTree: geometries.map(geometry => geometry.attributes.position.count / 3)};
 }
 
 function addFieldEntries(scene) {

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import * as game from './engine.js';
 import { createFarmWorld } from './world3d.js';
+import { dusk } from './sunset-rig.js';
+import { fleetDistance } from './fleet-distance.js';
 import { loadVehicleFactory } from './machine3d.js';
 import { createDeviceScreen } from './figma-screens3d.js';
 import { createPortfolioTablet } from './portfolio-tablet.js';
@@ -73,6 +75,7 @@ let xrCabEyeHeight=walkingEye;
 const xrDrive={forward:0,turn:0};
 let viewMode='product';
 let followingVehicle=false;
+let atRiver=false;
 let frameForTablet=false;
 const followDelta=new THREE.Vector3();
 let nativeProduct;
@@ -167,7 +170,7 @@ function placeRig(id, chassis, position) {
   ]));
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.55,3.7),contactShadow);
   shadow.rotation.x=-Math.PI/2;
-  shadow.position.set(0,.025,.08);
+  shadow.position.set(0,.074,.08);
   root.add(shadow);
   const rig = {...chassis,root,screen,seat,lights,shadow,sensing,velocity:0,approach:null,arrived:false};
   scene.add(root);
@@ -205,9 +208,13 @@ function tabletMesh() {
 async function loadPackagedValley() {
   try {
     const asset = new URL('../assets/farm/xplow-unreal-valley.glb',import.meta.url);
-    const {scene:packed} = await new GLTFLoader().loadAsync(asset.href);
+    const house = new URL('../assets/farm/dusk/riverhouse-ue.glb',import.meta.url);
+    const [{scene:packed},lodge] = await Promise.all([
+      new GLTFLoader().loadAsync(asset.href),
+      new GLTFLoader().loadAsync(house.href).catch(()=>null),
+    ]);
     packed.updateMatrixWorld(true);
-    const roles = {};
+    const roles = {Riverhouse:lodge?.scene.getObjectByName('XPLOW_Riverhouse')};
     for (const role of ['Terrain','River','Road','Buildings']) {
       const node = packed.getObjectByName('XPLOW_'+role);
       if (!node) throw new Error(`The Unreal farm package is missing ${role}.`);
@@ -226,7 +233,8 @@ async function loadPackagedValley() {
 
 export async function init(productStream, {initialView='product'} = {}) {
   nativeProduct = productStream;
-  renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+  renderer = new THREE.WebGLRenderer({antialias:false, powerPreference:'high-performance'});
+  const selectFleetDetail=fleetDistance(renderer);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
@@ -242,7 +250,7 @@ export async function init(productStream, {initialView='product'} = {}) {
   orbit.enableZoom=!embedded;
   if (embedded) orbit.mouseButtons.MIDDLE=null;
   orbit.dampingFactor=.075;
-  orbit.maxPolarAngle=Math.PI*.485;
+  orbit.maxPolarAngle=Math.PI*.498;
   orbit.minDistance=3.8;
   orbit.maxDistance=28;
   orbit.enablePan=true;
@@ -265,15 +273,37 @@ export async function init(productStream, {initialView='product'} = {}) {
   hmi = createDeviceScreen('hmi');
   ({unit:tabletBody,surface:glass}=tabletMesh());
   world.updateFields?.(state.fields);
+  let contextLost=false;
+  let pixelBudget=1900000;
+  renderer.domElement.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    contextLost=true;
+    $('loading').hidden=false;
+    $('loading').querySelector('span').textContent='Restoring the farm view…';
+  });
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    contextLost=false;
+    $('loading').hidden=rigs.size>0;
+    renderer.shadowMap.needsUpdate=true;
+    // Reset the cached directional shadow even if the camera has not moved.
+    scene.traverse(node=>{if(node.isDirectionalLight&&node.castShadow)node.shadow.needsUpdate=true;});
+    resize();
+  });
   const resize = () => {
     const {clientWidth:w,clientHeight:h}=viewport;
     if(!w||!h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio*1.18,2,Math.sqrt(2600000/(w*h))));
-    renderer.setSize(w,h,false);
+    // setSize clears the WebGL back buffer, even when dimensions are unchanged.
+    const ratio=Math.min(devicePixelRatio*1.18,2,Math.sqrt(pixelBudget/(w*h)));
+    if(renderer.domElement.width!==Math.floor(w*ratio) || renderer.domElement.height!==Math.floor(h*ratio)){
+      renderer.setDrawingBufferSize(w,h,ratio);
+    }
     camera.aspect = w/h;
     updateCameraFraming();
     camera.updateProjectionMatrix();
-    if(rigs.size && viewMode==='farm' && !tabletOpen && !followingVehicle) fitFarmOverview();
+    if(rigs.size && viewMode==='farm' && !tabletOpen && !followingVehicle) {
+      if(atRiver) adjustRiverLens();
+      else fitFarmOverview();
+    }
 
   };
   resize();
@@ -283,23 +313,36 @@ export async function init(productStream, {initialView='product'} = {}) {
   $('loading').querySelector('span').textContent = 'Loading the EELITE 3D model…';
   let last = performance.now();
   let lastShadow = 0;
+  let slow=0,fast=0;
   renderer.setAnimationLoop(now=>{
-    const dt = Math.min(.065, (now-last)/1000);
+    const elapsed=now-last;
+    const dt = Math.min(.1, elapsed/1000);
     last = now;
-    if(!rigs.size || ((!viewportVisible || document.hidden) && !renderer.xr.isPresenting)) return;
+    if(contextLost || !rigs.size || ((!viewportVisible || document.hidden) && !renderer.xr.isPresenting)) return;
     const moved=animate(dt);
     if(viewMode!=='product') {
       xr?.update(dt);
       if (!renderer.xr.isPresenting) {
+        slow=elapsed>53 ? slow+1 : 0;
+        fast=elapsed<24 ? fast+1 : 0;
+        if((slow>=12 && pixelBudget>735000)||(fast>=110 && pixelBudget<1900000)){
+          pixelBudget=slow ? Math.max(735000,pixelBudget*.65) : Math.min(1900000,pixelBudget*1.15);
+          slow=fast=0;
+          const {clientWidth:w,clientHeight:h}=viewport;
+          if(w&&h) renderer.setDrawingBufferSize(w,h,Math.min(devicePixelRatio*1.18,2,Math.sqrt(pixelBudget/(w*h))));
+        }
         updateCameraFraming();
         updateCameraNearPlane();
       }
       camera.getWorldPosition(desiredPosition);
       const lightingMoved=world.updateLightFocus(!mounted&&viewMode!=='walk'?orbit.target:desiredPosition);
-      if((moved||lightingMoved)&&now-lastShadow>60) {
+      if((lightingMoved || (moved && (!atRiver || orbit.target.x>-130))) && now-lastShadow>60) {
         lastShadow=now;
         renderer.shadowMap.needsUpdate=true;
       }
+      selectFleetDetail(rigs,camera);
+      world.orchard.focusOrchard(camera.position,atRiver&&orbit.target.x<-136);
+      world.updateWeather(renderer,camera,now);
       renderer.render(scene,camera);
     }
   });
@@ -381,6 +424,7 @@ export async function init(productStream, {initialView='product'} = {}) {
         else if(mode==='tractouch') $('focus-button').click();
         else if(mode==='close') closeDevice();
         else if(mode==='follow') followSelectedVehicle();
+        else if(mode==='river') visitRiver();
         else if(['product','farm','walk'].includes(mode)) setView(mode);
         return screenInfo();
       },
@@ -473,6 +517,7 @@ function setView(requested) {
   if(!rigs.size||renderer.xr.isPresenting) return;
   const mode=requested==='product'&&!$('product-studio') ? 'farm' : requested;
   followingVehicle=false;
+  atRiver=false;
   tabletOpen=false;hmiFocus=false;mounted=null;draft=null;
   pressed.clear();viewMode=mode;
   nativeProduct.setActive(mode==='product');
@@ -498,13 +543,38 @@ function setView(requested) {
   document.body.dataset.view=mode;
   setDeviceHints();
 }
+function adjustRiverLens() {
+  const fov=THREE.MathUtils.radToDeg(2*Math.atan(.863/camera.aspect));
+  camera.fov=clamp(fov,47,78);
+  camera.updateProjectionMatrix();
+}
+
+function visitRiver() {
+  if(!rigs.size||renderer.xr.isPresenting)return;
+  setView('farm');
+  atRiver=true;
+  frameForTablet=false;
+  orbit.minDistance=8;
+  orbit.maxDistance=165;
+  orbit.target.fromArray(dusk.target);
+  camera.position.fromArray(dusk.eye);
+  camera.position.z+=3.7;
+  orbit.target.x+=.8;
+  orbit.target.y+=.75;
+  adjustRiverLens();
+  updateCameraFraming();
+  updateCameraNearPlane();
+  orbit.update();
+  renderer.shadowMap.needsUpdate=true;
+}
+
 function followSelectedVehicle() {
   setView('farm');
   const rig=rigs.get(vehicleId);
   if(!rig || renderer.xr.isPresenting) return;
   orbit.target.copy(rig.root.position);
   orbit.target.y+=.8;
-  camera.position.copy(orbit.target).add(new THREE.Vector3(7.5,5.4,10.5));
+  camera.position.copy(orbit.target).add(new THREE.Vector3(6.5,3.55,8.8));
   orbit.update();
   followingVehicle=true;
 }

@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {dusk} from './sunset-rig.js';
+import {texture, sunDirection as sun, riverMirror, valleyHaze} from './dusk-sky.js';
+import {addWoodland, plantMeadow} from './valley-vegetation.js';
+import {addRiverCabin} from './river-cabin.js';
 
 const {lerp, smoothstep} = THREE.MathUtils;
 const soil = new THREE.Color(0x716246);
@@ -7,14 +11,22 @@ const meadow = new THREE.Color(0x939a61);
 const limestone = new THREE.Color(0x958b79);
 const scree = new THREE.Color(0xb1a38c);
 const gravel = new THREE.Color(0x897c63);
-const waterLevel = -4.15;
-const sun = new THREE.Vector3(-.58,.67,.46).normalize();
+const waterLevel=dusk.riverLevel;
 
 function sequence(seed) {
   return () => {
     seed = (Math.imul(seed,1664525)+1013904223)>>>0;
     return seed/4294967296;
   };
+}
+
+// Ease the north-west watershed down to a saddle where the river leaves the valley.
+// Apply the same contour to the Unreal vertices and the CPU planting surface.
+function passHeight(x,y,z) {
+  if(y<=0)return y;
+  const lowland=smoothstep(-z,85,315)*(1-smoothstep(x,-135,128));
+  const ridge=smoothstep(y,25,145)*(.22+.061*Math.cos(x*.085+z*.034)+.026*Math.sin(x*.194));
+  return y * (1-lowland*(.805+.055*Math.cos(x*.045+z*.031))) * (1-ridge);
 }
 
 function valleyProfile(bounds, center, roadZ) {
@@ -67,7 +79,7 @@ function valleyProfile(bounds, center, roadZ) {
     // The paved cut follows a grade through the mountains. Keep the road bed
     // and the shoulder on that grade wherever the public route climbs.
     const cut = x>bounds.maxX ? 1-smoothstep(Math.abs(z-roadCenter(x)),13,27) : 0;
-    return lerp(valley,roadY(x),cut);
+    return passHeight(x,lerp(valley,roadY(x),cut),z);
   }
   return {heightAt, riverX, riverWidth, roadCenter, roadY};
 }
@@ -81,6 +93,44 @@ function gridAxis(stops) {
     for (let i=1;i<=pieces;i++) positions.push(lerp(start,end,i/pieces));
   }
   return positions;
+}
+
+// Sample the two triangles of each exported terrain cell when placing roots
+// and rocks. The original continuous height can sit above a coarse mesh ridge.
+function surfaceSampler(terrain, fallback) {
+  const allX=new Set(),allZ=new Set(),buffers=[];
+  terrain.traverse(obj=>{
+    if(!obj.isMesh)return;
+    const p=obj.geometry.attributes.position;
+    buffers.push(p);
+    for(let i=0;i<p.count;i++){
+      allX.add(p.getX(i)); allZ.add(p.getZ(i));
+    }
+  });
+  const xs=[...allX].sort((a,b)=>a-b),zs=[...allZ].sort((a,b)=>a-b);
+  const nx=xs.length,nz=zs.length;
+  if(nx*nz>500000||nx<2||nz<2)return fallback;
+  const ys=new Float32Array(nx*nz).fill(NaN);
+  const xi=new Map(xs.map((x,i)=>[x,i])),zi=new Map(zs.map((z,i)=>[z,i]));
+  for(const p of buffers)for(let i=0;i<p.count;i++) {
+    ys[xi.get(p.getX(i))+nx*zi.get(p.getZ(i))]=p.getY(i);
+  }
+  function index(axis,t){
+    let lo=0,hi=axis.length-1;
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(axis[mid]>t)hi=mid; else lo=mid;
+    }
+    return lo;
+  }
+  return (x,z)=>{
+    if(x<xs[0]||x>xs[nx-1]||z<zs[0]||z>zs[nz-1])return fallback(x,z);
+    const i=index(xs,x),j=index(zs,z),base=i+j*nx;
+    const u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);
+    const a=ys[base],b=ys[base+1],c=ys[base+nx],d=ys[base+nx+1];
+    const y=u+v<=1 ? a*(1-u-v)+b*u+c*v : d*(u+v-1)+c*(1-u)+b*(1-v);
+    return Number.isFinite(y)?y:fallback(x,z);
+  };
 }
 
 const strataShader = `
@@ -138,9 +188,13 @@ function makeGround(bounds,center,profile) {
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.93});
   material.onBeforeCompile = shader => {
+    shader.uniforms.hay={value:texture('withered_grass')};
+    shader.uniforms.turf={value:texture('grass_ground')};
+    shader.uniforms.shale={value:texture('rock_face_03')};
+    shader.uniforms.earth={value:texture('forest_ground_04')};
     shader.vertexShader = `varying vec3 valleyPosition;\n${shader.vertexShader}`.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvalleyPosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    shader.fragmentShader = `${strataShader}\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
+    shader.fragmentShader = `${strataShader}\nuniform sampler2D hay,turf,shale,earth;\n${shader.fragmentShader}`.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec2 valleyXZ=valleyPosition.xz;
       vec3 valleySlope=normalize(cross(dFdx(valleyPosition),dFdy(valleyPosition)));
@@ -156,8 +210,35 @@ function makeGround(bounds,center,profile) {
       float valleyFissure=abs(sin(dot(valleyXZ,vec2(.44,-.16))+.17*valleyHeight+valleyGrain*2.9));
       float valleyTurf=.74+.34*valleyLarge+.18*valleyGrain+.09*valleyFine+.11*valleyMicro;
       float valleyStone=.64+.33*valleyBedding+.23*valleyGrain-.12*(1.0-smoothstep(.015,.13,valleyFissure));
-      diffuseColor.rgb *= mix(valleyTurf,valleyStone,valleyRock);
+      vec2 rotated=mat2(.8,.6,-.6,.8)*valleyXZ;
+      vec3 turfColor=texture2D(turf,rotated/10.).rgb;
+      vec3 hayColor=texture2D(hay,valleyXZ/4.6).rgb;
+      vec3 earthColor=texture2D(earth,rotated/5.5).rgb;
+      vec3 rockColor=texture2D(shale,(abs(valleySlope.x)>abs(valleySlope.z)?valleyXZ.yx:valleyXZ)*vec2(.1,.035)+vec2(0.,valleyHeight*.125)).rgb;
+      float mottling=valleyNoise(.026*rotated+.46*valleyLarge);
+      float meadow=smoothstep(.24,.77,.52*mottling+.31*valleyLarge+.17*valleyGrain);
+      float dryArea=1.-smoothstep(17.,60.,length((valleyXZ-vec2(-152.,-118.))*vec2(1.,.58)));
+      meadow=mix(meadow,.87,dryArea*.76);
+      vec3 pasture=mix(turfColor*vec3(1.07,1.16,.84),hayColor*vec3(1.04,.86,.56),meadow);
+      pasture*=.79+.41*valleyGrain+.19*valleyFine;
+      pasture*=mix(1.,.33+.45*valleyNoise(valleyXZ*4.3),dryArea);
+      float worn=1.-smoothstep(0.,.64,valleyPosition.y+1.);
+      float track=abs(valleyXZ.x+147.5+5.*sin(valleyXZ.y*.036)+.23*valleyGrain);
+      float trail=(1.-smoothstep(1.35,2.25,track+valleyLarge*.72))*smoothstep(-118.,-109.,valleyXZ.y)*(1.-smoothstep(0.,4.,valleyXZ.y));
+      float road=(1.-smoothstep(4.,6.3,abs(valleyXZ.y-3.84)+valleyGrain))*(1.-smoothstep(100.,145.,valleyXZ.x))*smoothstep(-135.,-126.,valleyXZ.x);
+      pasture=mix(pasture,earthColor*1.4,max(max(worn,trail),road));
+      float buildingDistance=length(max(abs(valleyXZ-vec2(-153.,-118.))-vec2(5.25,4.5),0.));
+      pasture*=.39+.61*smoothstep(.0,1.6,buildingDistance);
+      diffuseColor.rgb=mix(pasture*valleyTurf,rockColor*valleyStone*vec3(1.19,1.35,1.45),valleyRock);
+      // Distant field margins stay coherent as the surface mips out.
+      float distanceFade=smoothstep(38.,185.,length(cameraPosition-valleyPosition));
+      vec3 grassMix=mix(vec3(.098,.113,.036),vec3(.295,.217,.101),smoothstep(.22,.83,mottling));
+      float grassland=1.-max(valleyRock,max(worn,max(trail,road)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,grassMix,.52*distanceFade*grassland);
+      diffuseColor.rgb*=.79+.36*mottling;
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.61,.65),smoothstep(.2,36.,valleyPosition.y));
     `);
+    shader.fragmentShader=valleyHaze(shader.fragmentShader,'valleyPosition.y');
   };
   const ground = new THREE.Mesh(geometry,material);
   ground.name = 'Grass valley, eroded limestone cliffs and mountain slopes';
@@ -211,11 +292,16 @@ function makeRiver(center,profile) {
       uniform float elapsed;
       uniform vec3 sunDirection;
       varying vec2 riverUV;
+      uniform sampler2D reflectionMap;
+      uniform mat4 mirrorMatrix;
+      uniform float hasReflection;
       void main() {
         vec2 p=valleyPosition.xz;
         vec2 flow=p+vec2(.43*sin(p.y*.044),-elapsed*1.25);
         float width=length(fwidth(p));
-        vec2 ripple=vec2(0.0);
+        float wrinkle=valleyNoise(flow*vec2(2.6,6.8));
+        vec2 ripple=vec2(wrinkle-.5,valleyNoise(flow*vec2(4.,10.))-.5)*.077*(1.-smoothstep(.08,.6,width));
+        flow+=valleyNoise(flow*.73)*.63;
         ripple+=vec2(.46,.89)*cos(dot(flow,vec2(.46,.89))*1.73+elapsed*.47)*.051;
         ripple+=vec2(-.85,.53)*cos(dot(flow,vec2(-.85,.53))*2.79-elapsed*.91)*.033;
         ripple+=vec2(.18,.98)*cos(dot(flow,vec2(.18,.98))*6.24+elapsed*.56)*.018*(1.0-smoothstep(.22,1.25,width));
@@ -226,15 +312,20 @@ function makeRiver(center,profile) {
         float fresnel=.022+.978*pow(1.0-clamp(dot(view,n),0.0,1.0),5.0);
         float shore=smoothstep(.50,.69,abs(riverUV.x*2.0-1.0));
         float turbulence=valleyNoise(flow*.22)+.35*valleyNoise(flow*.69);
-        vec3 body=mix(vec3(.021,.064,.061),vec3(.077,.113,.086),shore);
-        body*=.89+.20*turbulence;
-        vec3 reflection=mix(vec3(.058,.087,.076),vec3(.31,.39,.43),smoothstep(.06,.54,reflected.y));
+        vec3 body=mix(vec3(.031,.064,.070),vec3(.134,.119,.065),shore)*(.81+.26*turbulence);
+        vec3 reflection=mix(vec3(.96,.50,.265),vec3(.25,.32,.46),smoothstep(.05,.77,reflected.y));
+        if(hasReflection>.5){
+          vec4 projected=mirrorMatrix*vec4(valleyPosition,1.);
+          vec2 uv=projected.xy/projected.w*.5+.5;
+          float grain=valleyNoise(flow*vec2(1.8,3.3));
+          uv+=vec2(ripple.x*.038,(ripple.y+.048*(grain-.5))*.093);
+          reflection=texture2D(reflectionMap,clamp(uv,.002,.998)).rgb;
+        }
         vec3 gloss=normalize(sunDirection+view);
-        float alignment=max(0.0,dot(n,gloss));
-        float glint=pow(alignment,210.0)*.63+pow(alignment,32.0)*.071;
-        float surfaceGrain=valleyNoise(flow*vec2(1.8,.41));
-        float edges=shore*smoothstep(.72,1.0,surfaceGrain)*.065;
-        vec3 color=mix(body,reflection,fresnel)+vec3(1.0,.91,.76)*glint+vec3(.19,.23,.16)*edges;
+        float alignment=max(0.,dot(n,gloss));
+        float glint=pow(alignment,390.)*1.3+pow(alignment,49.)*.19;
+        float sunPath=pow(max(dot(normalize(reflected.xz),normalize(sunDirection.xz)),0.),123.);
+        vec3 color=mix(body,reflection,.28+.7*fresnel)+vec3(1.,.63,.32)*glint*sunPath*3.7;
         gl_FragColor=vec4(color,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -320,77 +411,23 @@ function makeRoad(bounds,profile) {
   return group;
 }
 
-function addValleyScenery(group,bounds,profile) {
-  const random = sequence(700331);
-  const trees=[];
-  const stones=[];
-  for (let index=0;index<4000;index++) {
-    const x = lerp(bounds.minX-370,bounds.maxX+370,random());
-    const z = lerp(bounds.minZ-260,bounds.maxZ+155,random());
-    if (x>=bounds.minX-4&&x<=bounds.maxX+4&&z>=bounds.minZ-4&&z<=bounds.maxZ+4) continue;
-    if (x>bounds.minX&&Math.abs(z-profile.roadCenter(x))<10) continue;
-    const fromRiver = Math.abs(x-profile.riverX(z))-profile.riverWidth(z);
-    if (fromRiver<7) continue;
-    const height = profile.heightAt(x,z);
-    const slope = Math.hypot(profile.heightAt(x-1,z)-profile.heightAt(x+1,z),
-      profile.heightAt(x,z-1)-profile.heightAt(x,z+1))*.5;
-    const patch = .57+.29*Math.sin(x*.041+z*.018)*Math.cos(z*.052-x*.015);
-    if (height>113||slope>.94||random()>patch) {
-      if (stones.length<235&&slope>.37&&random()<.44) stones.push({x,z,y:height});
-    } else if (trees.length<720&&random()<.68) trees.push({x,z,y:height,size:lerp(1.6,5.5,random())});
-  }
-
-  const dark = new THREE.Color(0x354b35);
-  const lime = new THREE.Color(0x657953);
-  const color = new THREE.Color();
-  const grassTree = new THREE.MeshStandardMaterial({vertexColors:false,roughness:1});
-  const foliage = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),grassTree,trees.length*2);
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.075,.15,1,5),
-    new THREE.MeshStandardMaterial({color:0x5c4a36,roughness:1}),trees.length);
-  const boulders = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
-    new THREE.MeshStandardMaterial({roughness:1}),stones.length);
-  const instance = new THREE.Object3D();
-  for (const [index,tree] of trees.entries()) {
-    instance.rotation.set(0,random()*Math.PI*2,0);
-    instance.position.set(tree.x,tree.y+tree.size*.19,tree.z);
-    instance.scale.setScalar(tree.size*.38);
-    instance.updateMatrix();
-    trunks.setMatrixAt(index,instance.matrix);
-    for (let shade=0;shade<2;shade++) {
-      const radius = tree.size*(shade ? .27 : .37);
-      instance.position.set(tree.x+(random()-.5)*radius,tree.y+tree.size*(shade ? .73 : .56),tree.z+(random()-.5)*radius);
-      instance.rotation.set(random()*.25,random()*Math.PI,random()*.18);
-      instance.scale.set(radius*.92,radius*(1.2+random()*.35),radius);
-      instance.updateMatrix();
-      foliage.setMatrixAt(index*2+shade,instance.matrix);
-      foliage.setColorAt(index*2+shade,color.copy(dark).lerp(lime,random()*.73+shade*.12));
-    }
-  }
-  for (const [index,stone] of stones.entries()) {
-    const size = .7+random()**2*4.8;
-    instance.position.set(stone.x,stone.y+.18*size,stone.z);
-    instance.rotation.set(random()*.65,random()*Math.PI,random()*.60);
-    instance.scale.set(size,size*lerp(.31,.75,random()),size*.87);
-    instance.updateMatrix();
-    boulders.setMatrixAt(index,instance.matrix);
-    boulders.setColorAt(index,color.copy(limestone).lerp(soil,random()*.45));
-  }
-  foliage.name = 'Wooded valley banks and hillsides';
-  boulders.name = 'Weathered escarpment rubble';
-  foliage.receiveShadow = boulders.receiveShadow = true;
-  group.add(foliage,trunks,boulders);
-}
-
-export function createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects}) {
+export function createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,nativeObjects,fieldAt}) {
   const roadZ = nearParcels+8;
   const scenery = new THREE.Group();
   scenery.name = 'River-valley landscape';
   const profile = valleyProfile(bounds,overviewCenter,roadZ);
   let ground = makeGround(bounds,overviewCenter,profile);
   let river = makeRiver(overviewCenter,profile);
+  const waterMaterial=river.material;
   if (nativeObjects) {
     nativeObjects.Terrain.traverse(node=>{
       if (!node.isMesh) return;
+      const points=node.geometry.attributes.position;
+      for(let i=0;i<points.count;i++){
+        points.setY(i,passHeight(points.getX(i),points.getY(i),points.getZ(i)));
+      }
+      points.needsUpdate=true;
+      node.geometry.computeVertexNormals();
       node.material = ground.material;
       node.receiveShadow = true;
     });
@@ -404,11 +441,20 @@ export function createValleyLandscape(scene,{bounds,overviewCenter,nearParcels,n
     river.geometry.dispose();
     ground = nativeObjects.Terrain;
     river = nativeObjects.River;
+    river.position.y+=waterLevel+4.15;
   }
   scenery.add(ground,river,nativeObjects?.Road ?? makeRoad(bounds,profile));
-  addValleyScenery(scenery,bounds,profile);
+  profile.heightAt=surfaceSampler(ground,profile.heightAt);
+  addWoodland(scenery,bounds,profile);
+  addRiverCabin(scenery,texture,nativeObjects?.Riverhouse);
+  const grass=plantMeadow(scene,profile,fieldAt);
+  const mirror=riverMirror(river,waterMaterial,waterLevel);
   scene.add(scenery);
   return {
+    updateWeather(renderer,eye,now) {
+      grass(eye.position,now);
+      mirror(renderer,scene,eye,now);
+    },
     ground,scenery,heightAt:profile.heightAt,roadY:profile.roadY,roadZ:profile.roadCenter,
     serviceYard:{x:72,z:nearParcels+28,width:36,depth:27,y:0,yaw:0},
   };

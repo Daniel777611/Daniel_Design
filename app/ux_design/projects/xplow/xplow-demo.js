@@ -149,7 +149,7 @@ export default function XplowDemo() {
                 motion = matchMedia('(prefers-reduced-motion: reduce)');
                 const runtime = {
                     api: null,
-                    playing: !motion.matches,
+                    playing: !motion.matches && new URLSearchParams(location.search).get('view') !== 'riverbank',
                     visible: false,
                     index: 0,
                     deadline: 0,
@@ -183,6 +183,10 @@ export default function XplowDemo() {
                         if (!api || !this.visible || document.hidden) return;
                         if (api !== this.api) {
                             this.api = api;
+                            if (new URLSearchParams(location.search).get('view') === 'riverbank') {
+                                setTabletOpen(false);
+                                this.draw(api.view('river'));
+                            }
                             this.deadline = now + stepDuration;
                             setReady(true);
                             setError(false);
@@ -302,6 +306,7 @@ export default function XplowDemo() {
     function setFarmView(mode) {
         takeControl();
         const runtime = runtimeRef.current;
+        if (mode === 'river') setTabletOpen(false);
         if (runtime?.api) runtime.draw(runtime.api.view(mode));
     }
 
@@ -345,6 +350,8 @@ export default function XplowDemo() {
                         onClick={() => openTablet(true)}>Open XPLOW</button>
                     <button className={styles.farmViewButton} type="button" disabled={!ready}
                         onClick={() => setFarmView('farm')}>Overview</button>
+                    <button className={styles.farmViewButton} type="button" disabled={!ready}
+                        onClick={() => setFarmView('river')}>Riverbank</button>
                     <button className={styles.farmViewButton} type="button" disabled={!ready}
                         onClick={() => setFarmView('follow')}>{selectedVehicle ? `Follow ${selectedVehicle}` : 'Follow vehicle'}</button>
                     <button className={styles.farmViewButton} type="button" disabled={!ready} aria-label="Zoom out" title="Zoom out"

@@ -1,4 +1,44 @@
 import * as THREE from 'three';
+import {texture} from './dusk-sky.js';
+
+// The exported UE yard uses one material slot per finish. Project metre-scale
+// coordinates on each face so the grain is continuous across the different bays.
+function yardFinishes(buildings) {
+  // texture, span (m), diffuse, relief, metalness
+  const finish={
+    '8c6043':['weathered_planks',2.85,0xcfa98a,.029,0],
+    '3c4a46':['roof_slates_02',4.2,0x93989c,.042,.22],
+    '594741':['roof_slates_02',3.2,0xb39681,.052,.05],
+    'aaaba1':['weathered_planks',3.5,0xe7e7db,.009,0],
+    'd2cabb':['rough_wood',2.2,0xf8f1dc,.015,0],
+    'abbbbe':['rock_face_03',5.1,0xc0b7a6,.046,0],
+    '625c51':['forest_ground_04',4.3,0xbaa891,.025,0],
+  };
+  buildings.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    mesh.castShadow=mesh.receiveShadow=true;
+    const slot=mesh.material.name.replace('Yard_Material_','');
+    if(slot==='57717a'){
+      mesh.material=new THREE.MeshStandardMaterial({color:0x354048,roughness:.18,
+        emissive:0xffb669,emissiveIntensity:.082,metalness:.52});
+      return;
+    }
+    if(!finish[slot])return;
+    const [name,span,color,bumpScale,metalness]=finish[slot];
+    const map=texture(name);
+    const {position,uv,normal}=mesh.geometry.attributes;
+    for(let i=0;i<position.count;i++) {
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+      const horizontal=Math.abs(normal.getY(i))>.65;
+      const wall=Math.abs(normal.getX(i))>.65 ? z : x;
+      uv.setXY(i,(horizontal ? x : wall)/span,(horizontal ? z : y)/span);
+    }
+    uv.needsUpdate=true;
+    mesh.material=new THREE.MeshStandardMaterial({name:mesh.material.name,map,color,bumpMap:map,
+      bumpScale,metalness,roughness:metalness>.1?.58:.88});
+  });
+}
+
 
 const garage = {x:-8.5,z:3.6,w:15,d:11,h:4.7};
 const office = {x:8.65,z:-5.5,w:11,d:7,h:3.15};
@@ -7,11 +47,7 @@ const farmhouse = {x:10.2,z:7.35,w:11.7,d:8.2,h:4.18};
 export function addFarmBuildings(scene, yard, roadZ, gravel, nativeBuildings) {
   const blocks = [garage,office,farmhouse].map(({x,z,w,d})=>({x:yard.x+x,z:yard.z+z,halfWidth:w/2,halfDepth:d/2}));
   if (nativeBuildings) {
-    nativeBuildings.traverse(mesh=>{
-      if (!mesh.isMesh) return;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-    });
+    yardFinishes(nativeBuildings);
     scene.add(nativeBuildings);
     return blocks;
   }
