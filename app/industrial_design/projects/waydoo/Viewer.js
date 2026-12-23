@@ -43,7 +43,7 @@ export default function Viewer({item}){
     </div>
     <div className={s.controls}>
       {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly study':'Drag to rotate'}</span>
-      <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>
+      {model!=='craft' && <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
       <div className={s.tools}>
         <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>
         <button type="button" aria-label="Zoom in" onClick={()=>engine.current?.zoom(1/1.17)}>+</button>

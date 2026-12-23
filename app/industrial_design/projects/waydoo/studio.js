@@ -23,7 +23,7 @@ function studioMap(renderer) {
 }
 
 const offsets={
-  board:{body:[0,.22,0],mast:[0,0,0],drive:[0,-.18,0],wing:[0,-.38,0]},
+  board:{body:[0,.12,0],mast:[0,0,0],drive:[0,-.065,0],wing:[0,-.13,0]},
   remote:{cover:[0,.052,0],screen:[0,.025,0],body:[0,-.012,0],trigger:[0,-.033,-.028]},
   motor:{grip:[.11,.08,0],clamp:[.21,0,0],drive:[0,-.16,0]},
   craft:{FrontFoil:[0,-.34,.1],RearFoil:[0,-.34,-.1],Shell:[0,.14,0]},

@@ -19,15 +19,13 @@ export const products = [
     slug: 'pro-plus-lite',title: 'Pro Plus / Lite',family: 'Flyer EVO',index: '90 L',
     models: [['pro','Pro Plus']],
     brief: 'The Pro Plus and Lite share a 90 L EPP board. A recessed battery sits flush with the textured standing area. The 3D view shows the Pro Plus configuration.',
-    feature: 'The modular eFoil', photo:'exploded', ratio:1373/1436,
-    alt:'Exploded rendering of the Flyer EVO battery, board, mast, drive and wings',
+    feature: 'The 90 L deck', photo:'pro-deck', ratio:1.93,
+    alt:'Flyer EVO deck and side grips',
     notes: [
-      [48,7,'Battery','The pack lowers into a dedicated recess in the deck.'],
-      [69,24,'EPP board','Side grips keep the standing surface clear.'],
-      [36,56,'Mast','The mast connects the board to the submerged drive.'],
-      [56,88,'Front wing','The broad lifting surface sits below the drive.']
+      [44,47,'Removable battery','The pack lifts out for charging without moving the whole board.'],
+      [51,13,'Side grip','Recessed handles keep the carrying points clear of the standing area.']
     ],
-    second:'pro-deck', secondAlt:'Blue 90 L deck with a removable battery and integrated grips',
+    second:'pro', secondAlt:'Blue 90 L eFoil with mast and wings',
     caption:'The central hatch sits between the two carry handles. A change in pad texture marks the perimeter.',
   },
   {
