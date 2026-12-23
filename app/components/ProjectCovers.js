@@ -3,10 +3,19 @@ import styles from './ProjectCovers.module.css';
 export const waydooHero = '/projects/industrial_design/waydoo/master.webp';
 export const cura = '/projects/cura-guardian-sling';
 
+export function WaydooBrand() {
+    return (
+        <span className={styles.brand}>
+            <small>Marine products</small>
+            <img src="/projects/industrial_design/waydoo/waydoo-white.svg" alt="Waydoo" width="660" height="107" />
+        </span>
+    );
+}
+
 export function WaydooCover() {
     return (
         <div className={styles.waydoo}>
-            <span>Waydoo</span>
+            <WaydooBrand />
             <img src={waydooHero} alt="Flyer EVO Master Plus, 75 L Classic Black carbon fiber board" loading="lazy" />
         </div>
     );

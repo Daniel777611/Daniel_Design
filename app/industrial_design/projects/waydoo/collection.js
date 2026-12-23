@@ -35,6 +35,7 @@ export const products = [
   {
     slug:'master-plus-sunset', title:'Master Plus', family:'Flyer EVO', index:'75 L · Sunset',
     models:[variants[0]], variants, brief:compact,
+    storeUrl:'https://waydoo.com/products/waydoo-flyer-evo-efoil-evo-master-plus?variant=48856943165688', // Dawn, 75 L
     feature:'75 L carbon fiber construction',
     plates:[
       section('coral','75 L','carbon fiber',[[58,6],[32,33],[71,57],[60,91]]),
@@ -50,6 +51,7 @@ export const products = [
   {
     slug:'master-plus', title:'Master Plus', family:'Flyer EVO', index:'75 L · Classic Black',
     models:[variants[1]], variants, brief:compact,
+    storeUrl:'https://waydoo.com/products/waydoo-flyer-evo-efoil-evo-master-plus?variant=46683178008824', // Onyx Black, 75 L
     feature:'75 L carbon fiber construction',
     plates:[
       section('master','75 L','carbon fiber',[[58,6],[32,33],[71,57],[60,91]]),

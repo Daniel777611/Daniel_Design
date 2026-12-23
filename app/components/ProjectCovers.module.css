@@ -23,5 +23,19 @@
     align-items:center;
     padding-inline:6% 5%;
 }
-.waydoo img {width:55%;height:86%;object-fit:contain;filter:brightness(1.12) drop-shadow(0 1.2cqw 1.4cqw #0006)}
-.waydoo span {width:45%;color:white;font:510 9.5cqw/1.1 var(--font-geist-sans),Arial,sans-serif;letter-spacing:-.065em}
+.waydoo > img {width:55%;height:86%;object-fit:contain;filter:brightness(1.12) drop-shadow(0 1.2cqw 1.4cqw #0006)}
+.brand {display:flex;flex-direction:column;align-items:flex-start;gap:var(--label-gap,10px);text-align:left}
+.brand small {
+    color:#ff8758;
+    font:500 var(--label-size,10px)/1.2 var(--font-geist-mono),monospace;
+    letter-spacing:.12em;
+    white-space:nowrap;
+    text-transform:uppercase;
+}
+.brand img {display:block;width:100%;height:auto;object-fit:contain}
+.waydoo .brand {
+    width:37%;
+    margin-right:8%;
+    --label-size:clamp(6px,2.05cqw,12px);
+    --label-gap:2.35cqw;
+}

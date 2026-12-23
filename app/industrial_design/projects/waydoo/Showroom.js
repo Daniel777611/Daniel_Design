@@ -3,6 +3,7 @@ import { products, base, files } from './collection';
 import s from './marine.module.css';
 import Viewer from './Viewer';
 import FoilMotion from './FoilMotion';
+import { WaydooBrand } from '../../../components/ProjectCovers';
 
 const counter = n => String(n+1).padStart(2,'0');
 
@@ -68,13 +69,16 @@ export default function Showroom({ index }) {
     </header>
     <div className={s.hero}>
       <div className={s.text}>
-        <div className={s.identity}><Link className={s.brand} href={base}>Waydoo</Link>
+        <div className={s.identity}><Link className={s.brand} href={base}><WaydooBrand /></Link>
           <span>{item.concept?'Design concept':'Mass-produced and sold'}</span></div>
         <h1>{item.family==='Flyer EVO' && item.slug!=='remote'?<span>Flyer EVO<br/></span>:null}{item.title}</h1>
         <p>{item.brief}</p>
         <div className={s.actions}>
           {item.slug==='watercraft' && <a className={s.ride} href={files+'ride/index.html?mode=ride'}>Start ride ↗</a>}
           <a href="#details">Design details <span aria-hidden="true">↓</span></a>
+          {item.storeUrl && <a className={s.store} href={item.storeUrl} target="_blank" rel="noopener noreferrer">
+            View on Waydoo <span aria-hidden="true">↗</span>
+          </a>}
         </div>
       </div>
       <div className={s.stage}><Viewer key={item.slug} item={item}/></div>
