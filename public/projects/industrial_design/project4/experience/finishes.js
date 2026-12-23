@@ -111,14 +111,14 @@ float beads=0.;
 float film=0.;
 float crest=0.;
 if(flowTime>=0. && surfaceP.y<.76 && axis.y>.1){
-  vec2 d=surfaceP.xz-vec2(-.4572,-.008);
+  vec2 d=surfaceP.xz-vec2(-.4573,.056);
   vec2 radial=d/max(length(d),.0001);
   float r=length(d);
   float time=flowTime;
   float noise=texture2D(mill,surfaceP.xz*.021+vec2(.6,.67)).b-.5;
-  float arc=length((d-vec2(0.,.063))*vec2(1.24,.853));
-  float front=min(time*.7,.108+.008*sin(80.*d.x+2.*time)+.006*sin(109.*d.y+time)+noise*.021);
-  film=(1.-smoothstep(front-.022,front+.011,arc))*smoothstep(.039,.045,length(d-vec2(0.,.124)));
+  float arc=length((d-vec2(0.,.027))*vec2(1.0,.95));
+  float front=min(time*.7,.093+.008*sin(80.*d.x+2.*time)+.006*sin(109.*d.y+time)+noise*.021);
+  film=(1.-smoothstep(front-.022,front+.011,arc))*smoothstep(.039,.045,length(d-vec2(0.,.06035)));
   // Isolated beads collect beyond the moving film. Each cap has a
   // curved normal and a rim so glints move with the view.
   vec2 tile=mat2(.8,.6,-.6,.8)*d*76.;
@@ -128,7 +128,7 @@ if(flowTime>=0. && surfaceP.y<.76 && axis.y>.1){
   float radius=.045+.19*drop.r;
   float cap=length(local)/radius;
   beads=(1.-smoothstep(.77,1.06,cap))*smoothstep(.525,.642,drop.g+.04*drop.r);
-  beads*=(1.-smoothstep(.099,.194,r))*(1.-film)*smoothstep(.046,.056,length(d-vec2(0.,.124)))*smoothstep(.12,.65,time)*flowAmount;
+  beads*=(1.-smoothstep(.099,.194,r))*(1.-film)*smoothstep(.046,.056,length(d-vec2(0.,.06035)))*smoothstep(.12,.65,time)*flowAmount;
   deltaN+=beads*vec3(local.x,0.,local.y)/radius;
   roughnessFactor=mix(roughnessFactor,.083,beads);
   film*=flowAmount;

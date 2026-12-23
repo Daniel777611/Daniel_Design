@@ -1,4 +1,4 @@
-import { islandFinishes, roomFinishes } from './finishes.js?v=4';
+import { islandFinishes, roomFinishes } from './finishes.js?v=5';
 import { furnish, porcelainMaps } from './interior.js?v=4';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
@@ -241,18 +241,6 @@ function plumbing({ Drain, Tap, Basin }, trim, dark) {
     [45.72, 78.46],
     [45.5, 78.46],
   ]);
-  const tip = [-0.4572, 1.2207, -0.008];
-  turn(Tap, chrome, tip, [
-    [8.1, 0.8],
-    [8.1, -1.9],
-    [9.8, -2.05],
-    [10.45, -1.85],
-    [10.8, -1.5],
-    [10.8, 1.8],
-    [11.1, 2.8],
-    [11.1, 16.5],
-  ]);
-  mesh(Tap, new T.CylinderGeometry(0.0083, 0.0083, 0.002, 40), dark, [-0.4572, 1.21953, -0.008]);
   for (const x of [-0.81283, -0.10161]) {
     box(Basin, rubber, 0.0014, 0.0018, 0.48, x, 0.91376, 0.116, 0.00065);
   }
@@ -261,7 +249,7 @@ function plumbing({ Drain, Tap, Basin }, trim, dark) {
 }
 // Fine glints at the edges of the stream come from the room reflection
 // and Fresnel response rather than an opaque blue cylinder.
-function flowingWater() {
+function flowingWater(clock) {
   const water = material(0xe0f1f9, 0.068, 0.24, {
     transparent: true,
     opacity: 0.49,
@@ -269,6 +257,38 @@ function flowingWater() {
     envMapIntensity: 2.3,
   });
   water.onBeforeCompile = (shader) => {
+    // One instanced draw for the full spray plate. Follow the tilted bore
+    // at the outlet and accelerate downwards, keeping each jet on its hole.
+    shader.uniforms.jetClock = clock;
+    shader.vertexShader =
+      'uniform float jetClock;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+       #ifdef USE_INSTANCING
+         vec3 source=instanceMatrix[3].xyz;
+         float seed=source.x*372.+source.z*937.;
+         float u=.5-position.y;
+         float vy=.39+.021*cos(seed);
+         float vz=vy*.572;
+         float terminal=sqrt(vy*vy+19.62*(source.y-.71));
+         float flight=u*(terminal-vy)/9.81;
+         float speed=vy+9.81*flight;
+         float wave=(flight-jetClock)*85.+seed;
+         float radius=.00054*(1.-.31*u+.06*sin(wave)+.08*sin(2.3*wave));
+         objectNormal.y+=objectNormal.z*vz/speed;
+       #endif`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+         transformed.xz=position.xz*radius+u*u*.00056*vec2(sin(wave),cos(wave*.71));
+         transformed.y=-flight*(vy+4.905*flight);
+         transformed.z+=vz*flight;
+       #endif`,
+        );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
@@ -302,7 +322,7 @@ export async function buildKitchen() {
     room = group(world, 'Kitchen interior');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [{ scene: cad }, stone, walnut, garden] = await Promise.all([
-    loader.loadAsync('./island.glb'),
+    loader.loadAsync('./island.glb?v=5'),
     surfaces('calacatta'),
     textureLoader.loadAsync('./walnut.webp'),
     textureLoader.loadAsync('./garden.webp'),
@@ -469,14 +489,25 @@ export async function buildKitchen() {
       if (m.isMesh) m.userData.bay = i;
     });
   }
-  // Keep the jet anchored at the CAD spout and taper it as it accelerates.
-  const water = flowingWater();
-  const jet = new T.CylinderGeometry(0.0076, 0.0046, 0.512, 28, 84, 1, true);
-  const stream = mesh(island, jet, water, [-0.457, 0.963, -0.008]);
-  stream.castShadow = false;
+  // The original Rhino outlet is an 8 x 5 grid. Pitch is measured
+  // along the sloping plate, so both height and depth vary by row.
+  const water = flowingWater(flowTime);
+  const stream = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 7, 40, 1, true), water, 40);
+  const outlet = new T.Matrix4();
+  for (let row = 0; row < 5; row++)
+    for (let col = 0; col < 8; col++) {
+      outlet.makeTranslation(
+        -0.477939 + col * 0.005887,
+        1.22441 + row * 0.002934,
+        -0.01806 + row * 0.005132,
+      );
+      stream.setMatrixAt(row * 8 + col, outlet);
+    }
+  // The GPU bends each stream. Keep the undeformed template out of picking.
+  stream.raycast = () => {};
+  island.add(stream);
   stream.visible = false;
-  const rest = jet.attributes.position.clone();
-  const spray = group(island, 'Splash', -0.457, 0.713, -0.008);
+  const spray = group(island, 'Splash', -0.4573, 0.713, 0.056);
   for (let i = 0; i < 28; i++) ball(spray, water, 0, 0, 0, 0.00078 + (i % 4) * 0.00054);
   let openedAt = null,
     closedAt = null;
@@ -493,19 +524,6 @@ export async function buildKitchen() {
     flowTime.value = openedAt === null ? -1 : time - openedAt;
     spray.visible = stream.visible;
     if (!spray.visible) return;
-    const pos = jet.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const q = (0.256 - rest.getY(i)) / 0.512;
-      const phase = 93 * q - 32 * time;
-      const scale = 1 + 0.032 * Math.sin(phase) + 0.077 * q * Math.cos(phase * 2.53);
-      const phi = Math.atan2(rest.getZ(i), rest.getX(i));
-      const radius =
-        scale + 0.023 * Math.sin(6 * phi + phase * 0.17) + q * 0.092 * Math.cos(9 * phi - phase * 0.28);
-      pos.setX(i, rest.getX(i) * radius + 0.00041 * q * Math.sin(phase * 0.64));
-      pos.setZ(i, rest.getZ(i) * radius + 0.00057 * q * Math.cos(phase * 0.66));
-    }
-    pos.needsUpdate = true;
-    jet.computeVertexNormals();
     for (let i = 0; i < 28; i++) {
       const a = (time * (3.5 + (i % 3)) + i * 0.237) % 1,
         range = 0.037 + 0.009 * (i % 6);
