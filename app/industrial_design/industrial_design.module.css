@@ -219,14 +219,14 @@
   display:flex;justify-content:space-between;align-items:center;max-width:1200px;
   width:calc(100% - 32px);margin:32px auto 0;border-radius:8px;
   padding:clamp(24px,4vw,64px) min(7vw,100px);color:white;
-  background:radial-gradient(ellipse 52% 84% at 72% 50%,#393d44,#17191e 58%,#0a0b0e 100%);
+  background:radial-gradient(ellipse 53% 85% at 71% 50%,#4a505a,#252a31 56%,#0a0b0e 100%);
   font-family:var(--font-geist-sans),Arial,sans-serif;
 }
 .marine strong,.marine small{display:block}
 .marine strong{font-size:clamp(37px,7.6vw,103px);font-weight:510;letter-spacing:-.065em;line-height:1.1;margin:12px 0 25px}
 .marine small{font:500 clamp(9px,1vw,13px) var(--font-geist-mono),monospace;letter-spacing:.12em;text-transform:uppercase;color:#ff8758}
 .marine span span{font-size:clamp(12px,1.3vw,17px);border-bottom:1px solid #ffffff66;padding-bottom:6px}
-.marine img{width:54%;object-fit:contain;transform:scale(1.24);filter:drop-shadow(0 15px 12px #0005)}
+.marine img{width:55%;aspect-ratio:1.02;object-fit:contain;filter:brightness(1.12) drop-shadow(0 15px 15px #0006)}
 .marine{overflow:hidden}
 .marine:hover span span{border-color:#ff8758}
 @media(max-width:700px){
@@ -234,5 +234,5 @@
  .navList li,.navList li:last-child{margin-right:0}
  .marine{padding:28px 5vw;margin-top:16px}
 }
-@media(max-width:480px){.marine{flex-direction:column-reverse;align-items:flex-start;gap:0}.marine img{width:100%;margin:auto}}
+@media(max-width:480px){.marine{flex-direction:column-reverse;align-items:flex-start;gap:24px;background-position:50% 0;background-size:100% 125%;background-image:radial-gradient(ellipse 78% 48% at 50% 24%,#4a505a,#252a31 56%,#0a0b0e)}.marine img{width:92%;aspect-ratio:1890/1495;margin:4px auto}}
 .marine em {font-style:normal;display:block;color:#d5d7db;font-size:clamp(13px,1.2vw,18px);margin:-6px 0 25px}

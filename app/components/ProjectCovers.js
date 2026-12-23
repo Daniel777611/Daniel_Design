@@ -1,6 +1,6 @@
 import styles from './ProjectCovers.module.css';
 
-export const waydooHero = '/projects/industrial_design/waydoo/hero-master.webp';
+export const waydooHero = '/projects/industrial_design/waydoo/master.webp';
 export const cura = '/projects/cura-guardian-sling';
 
 export function WaydooCover() {

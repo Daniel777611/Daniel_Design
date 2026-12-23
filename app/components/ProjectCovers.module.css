@@ -18,10 +18,10 @@
 .cura > .ida {position:absolute;left:54%;transform:translateX(-50%);top:3%;width:10%;max-height:18%;object-fit:contain}
 .phytek > .indigo {position:absolute;left:5%;top:8%;width:6.2%}
 .waydoo {
-    background:radial-gradient(ellipse 55% 85% at 70% 50%,#393d44,#17191e 58%,#0a0b0e);
+    background:radial-gradient(ellipse 53% 85% at 71% 50%,#4a505a,#252a31 56%,#0a0b0e);
     display:flex;
     align-items:center;
-    padding-inline:6% 1%;
+    padding-inline:6% 5%;
 }
-.waydoo img {width:59%;height:100%;object-fit:contain}
-.waydoo span {width:41%;color:white;font:510 9.5cqw/1.1 var(--font-geist-sans),Arial,sans-serif;letter-spacing:-.065em}
+.waydoo img {width:55%;height:86%;object-fit:contain;filter:brightness(1.12) drop-shadow(0 1.2cqw 1.4cqw #0006)}
+.waydoo span {width:45%;color:white;font:510 9.5cqw/1.1 var(--font-geist-sans),Arial,sans-serif;letter-spacing:-.065em}
