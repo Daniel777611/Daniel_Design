@@ -2,33 +2,42 @@ import Link from 'next/link';
 import { products, base, files } from './collection';
 import s from './marine.module.css';
 import Viewer from './Viewer';
+import FoilMotion from './FoilMotion';
 
 const counter = n => String(n+1).padStart(2,'0');
 
+// Reserve the artwork area before lazy loading, including on deep links.
+const dimensions = {
+  'craft-deck':[1892,857], 'remote-parts':[1491,1742], 'open-parts':[1775,1640],
+  'pro-parts':[1847,1804], 'master-parts':[1733,1798], 'coral-parts':[1734,1798],
+  'max-parts':[1846,1564], 'pro-plan':[1339,573], 'max-deck':[1900,802],
+  'master-deck':[1900,814], 'coral-deck':[2000,856]
+};
+
 function Diagram({ plate, index }) {
+  const [width,height]=dimensions[plate.photo];
   const tag=String.fromCharCode(65+index);
   return <article className={s.group}>
     <h3><span>{tag}</span>{plate.title}</h3>
-    <div className={s.plate}>
+    <div className={s.plate} data-vertical={!!plate.vertical}>
       <div className={s.diagram}>
-        <img src={files+plate.photo+'.webp'} alt={plate.alt} loading="lazy"/>
-        {plate.notes.map(([x,y,label,benefit,side,endpoint=y],i) => {
-          const left=side==='left';
-          const end=left? -5:105;
-          return <div key={label} className={s.annotation}>
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <line x1={x} y1={y} x2={end} y2={endpoint} />
-            </svg>
-            <span className={s.pin} aria-hidden="true" style={{left:x+'%',top:y+'%'}}>{counter(i)}</span>
-            <div className={left?s.leftLabel:s.rightLabel} style={{top:endpoint+'%'}}>
+        <img src={files+plate.photo+'.webp'} alt={plate.alt} width={width} height={height} loading="lazy"/>
+        {plate.notes.map(([x,y,label,benefit,side],i) => {
+          const above=i<2;
+          // Reserve the outside columns for text. Both axes share a single
+          // anchor, so changing the caption length can never tilt a rule.
+          const before=side==='left' ? x>21 : x>78;
+          return <div key={label} className={s.annotation} data-side={side}
+              data-edge={above?'top':'bottom'} data-before={before}
+              style={{'--x':x+'%','--y':y+'%'}}>
+            <div className={s.rule} aria-hidden="true"/>
+            <div className={s.note}>
               <strong>{label}</strong><p>{benefit}</p>
             </div>
           </div>
         })}
       </div>
     </div>
-    <ol className={s.mobileNotes}>{plate.notes.map(([, ,label,benefit],i)=>
-      <li key={label}><span>{counter(i)}</span><div><strong>{label}</strong><p>{benefit}</p></div></li>)}</ol>
   </article>
 }
 
@@ -37,6 +46,7 @@ function Details({product}){
     <div className={s.kicker}>Features &amp; benefits</div>
     <h2>{product.feature}</h2>
     {product.plates.map((plate,i)=><Diagram key={plate.photo} plate={plate} index={i}/>)}
+    {product.slug==='watercraft' && <FoilMotion />}
     <div className={s.gallery}>
       {product.gallery.map(([photo,title,caption],i)=>
         <figure key={photo}>

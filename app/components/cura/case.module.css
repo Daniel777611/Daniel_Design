@@ -1,0 +1,19 @@
+.page {color:#171b19; background:#fff; font-family:var(--font-geist-sans),Arial,sans-serif}
+.page > header,.intro,.credits {display:flex;align-items:center;justify-content:space-between;gap:1.25rem}
+.page > header {padding:1.15rem 3vw; border-bottom:1px solid #e9ecea}
+.page > header img {width:min(32vw,155px);height:auto}
+.page nav {display:flex;gap:clamp(.75rem,2vw,2rem);font-size:clamp(.75rem,1.3vw,.92rem)}
+.page a:hover {color:#387454}
+.page main {animation:none}
+.intro,.credits {width:90%;max-width:1200px;margin:auto;flex-wrap:wrap}
+.intro {padding:clamp(2rem,4vw,4rem) 0 0}
+.intro > div > span {letter-spacing:.1em;font:500 .72rem var(--font-geist-mono),monospace;color:#52735f;text-transform:uppercase}
+.intro h1 {margin-top:.55rem;font-size:clamp(1.9rem,4.5vw,3.6rem);letter-spacing:-.055em;font-weight:550;line-height:1.08}
+.award {display:flex;align-items:center;gap:1rem;font-size:clamp(.8rem,1.3vw,.98rem);line-height:1.65}
+.award img {width:clamp(4.5rem,8vw,6.5rem)}
+.award strong {display:block;font-weight:580}
+.credits {font-size:.92rem;color:#585e5b;border-top:1px solid #dde1df;padding:2rem 0 4rem;line-height:1.7}
+.credits h2,.credits a {color:#202723;font-weight:550;margin-bottom:.5rem}
+@media(max-width:720px) {
+    .page main > section {padding-block:1.6rem;gap:1.25rem}
+}

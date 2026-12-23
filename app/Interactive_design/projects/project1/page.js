@@ -2,6 +2,7 @@
 
 import styles from './project1.module.css';
 import Link from 'next/link';
+import { PhytekCover } from '../../../components/ProjectCovers';
 import { useState, useRef, useEffect } from 'react';
 import Image from "next/image";
 
@@ -845,7 +846,7 @@ export default function Project1() {
 
                         <Link href="/Interactive_design/projects/project2">
                             <div className={styles.galleryItem}>
-                                <Image src="/projects/interactive_design/project2/1.jpg" alt="Project 2 Cover" width={800} height={600} className={styles.galleryImage} />
+                                <PhytekCover />
                             </div>
                         </Link>
 

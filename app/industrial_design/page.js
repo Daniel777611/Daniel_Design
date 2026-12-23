@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import Link from 'next/link';
+import { waydooHero } from '../components/ProjectCovers';
 import ProjectGallery from './ProjectGallery';
 import styles from './industrial_design.module.css';
 import Image from 'next/image';
@@ -31,7 +32,7 @@ export default function HomePage() {
                     <em>Flyer EVO · Mass-produced and sold</em>
                     <span>Explore in 3D ↗</span>
                 </span>
-                <img src="/projects/industrial_design/waydoo/hero-coral.webp" alt="Waydoo Flyer EVO Master Plus, 75 L Sunset board" />
+                <img src={waydooHero} alt="Waydoo Flyer EVO Master Plus, 75 L Classic Black carbon fiber board" />
             </Link>
 
             <ProjectGallery />

@@ -443,12 +443,38 @@
   cursor: grabbing;
 }
 
-.fullScreenImage {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
+.board {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #fff;
+    box-shadow: 0 4px 9px #0002;
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
 }
+.board .projectImage { box-shadow:none; border-radius:0; }
+.board > img:last-child {
+    position: absolute;
+    top: 8.5%;
+    right: 4%;
+    width: 4.8%;
+    height: auto;
+}
+.board[data-board="1"] > img:last-child {left:5%; width:6.2%}
+.board:is([data-board="3"],[data-board="6"],[data-board="7"],[data-board="8"],[data-board="9"],[data-board="10"]) {
+    padding-right: 6%;
+}
+.board:is([data-board="3"],[data-board="6"],[data-board="7"],[data-board="8"],[data-board="9"],[data-board="10"]) > img:last-child {
+    width:4.2%;right:1.5%;
+}
+.fullScreenImageWrapper .board {
+    width: min(100vw, calc(100dvh * 16 / 9));
+    pointer-events: none;
+    flex-shrink: 0;
+}
+
 
 .navArrow {
   position: absolute;

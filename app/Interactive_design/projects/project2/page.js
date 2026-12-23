@@ -2,8 +2,19 @@
 
 import styles from './project2.module.css';
 import Link from 'next/link';
+import { IndigoMark } from '../../../components/ProjectCovers';
 import { useState, useRef, useEffect } from 'react';
 import Image from "next/image";
+
+// Keep the ribbon in clear space on the cover and in the right margin on dense boards.
+function PhytekBoard({ src, index, style }) {
+    return (
+        <div className={styles.board} data-board={index + 1} style={style}>
+            <Image src={src} alt={`PHYTEK · Board ${index + 1}`} width={2560} height={1440} className={styles.projectImage} />
+            <IndigoMark />
+        </div>
+    );
+}
 
 export default function Project1() {
     const videoRef = useRef(null);
@@ -616,6 +627,7 @@ export default function Project1() {
                             <source src="https://danieldesignvideo.org/PHYTEK298.mp4" type="video/mp4" />
                             Your browser does not support the video tag.
                         </video>
+                        {/* The original movie already carries the Indigo ribbon. */}
                         {!isPlaying && !hasPlayed && (
                             <button
                                 className={styles.videoPlayButton}
@@ -751,13 +763,7 @@ export default function Project1() {
                         onClick={() => openImageModal(image, index)}
                         ref={(el) => (imageRefs.current[index] = el)}
                     >
-                        <Image
-                            src={image}
-                            alt={`Project Image ${index + 1}`}
-                            width={2560}
-                            height={1440}
-                            className={styles.projectImage}
-                        />
+                        <PhytekBoard src={image} index={index} />
                     </div>
                 ))}
             </section>
@@ -776,9 +782,9 @@ export default function Project1() {
                 <div className={styles.galleryContainer}>
                     <div className={styles.galleryGrid}>
 
-                        <Link href="/Interactive_design/projects/project2">
+                        <Link href="/Interactive_design/projects/project1">
                             <div className={styles.galleryItem}>
-                                <Image src="/projects/interactive_design/project1/1.jpg" alt="Project 2 Cover" width={800} height={600} className={styles.galleryImage} />
+                                <Image src="/projects/interactive_design/project1/1.jpg" alt="Project 1 Cover" width={800} height={600} className={styles.galleryImage} />
                             </div>
                         </Link>
 
@@ -867,15 +873,8 @@ export default function Project1() {
                         className={styles.fullScreenImageWrapper}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <Image
-                            src={selectedImage}
-                            alt="Full Screen"
-                            width={2560}
-                            height={1440}
-                            className={styles.fullScreenImage}
-                            style={{
-                                transform: `translate(${imageOffset.x}px, ${imageOffset.y}px) scale(${imageScale})`,
-                            }}
+                        <PhytekBoard src={selectedImage} index={currentImageIndex}
+                            style={{transform: `translate(${imageOffset.x}px, ${imageOffset.y}px) scale(${imageScale})`}}
                         />
                     </div>
                     <button

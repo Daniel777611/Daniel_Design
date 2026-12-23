@@ -1,7 +1,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { PhytekCover } from '../../../components/ProjectCovers';
 import XplowDemo from './xplow-demo';
 import ScreenshotGallery from './screenshot-gallery';
+import { boards } from './boards';
 import caseStyles from '../project1/project1.module.css';
 import styles from './xplow.module.css';
 
@@ -40,7 +42,7 @@ export default function XplowPage() {
                     </div>
                 </section>
 
-                <ScreenshotGallery />
+                <ScreenshotGallery boards={boards} name="XPLOW" />
 
                 <nav className={caseStyles.gallerySection} aria-label="Related projects">
                     <div className={caseStyles.galleryContainer}>
@@ -48,8 +50,8 @@ export default function XplowPage() {
                             <Link href="/ux_design/projects/project1" className={caseStyles.galleryItem}>
                                 <Image src="/projects/ux_design/project1/1.jpg" alt="TracTouch in-cab interface case study" width={800} height={450} className={caseStyles.galleryImage} />
                             </Link>
-                            <Link href="/Interactive_design#project-gallery" className={caseStyles.galleryItem}>
-                                <Image src="/projects/interactive_design/cover/1.jpg" alt="Interactive Design projects" width={800} height={450} className={caseStyles.galleryImage} />
+                            <Link href="/Interactive_design/projects/project2" className={caseStyles.galleryItem}>
+                                <PhytekCover />
                             </Link>
                         </div>
                     </div>

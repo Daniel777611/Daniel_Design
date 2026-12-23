@@ -1,17 +1,17 @@
 export const base = '/industrial_design/projects/waydoo';
 export const files = '/projects/industrial_design/waydoo/';
 
-// Each pin is attached to a point on the uncropped render. The label follows the
-// same vertical coordinate unless adjacent controls need extra separation.
+// Anchors are percentages of the uncropped artwork, in reading order:
+// top left, top right, bottom left, bottom right.
 function deck(photo,handle,plate,pack,pad) {
   return {
     photo, alt:'Overhead view of the textured deck, battery pack and recessed carry grips',
-    title:'Deck layout',
+    title:'Deck layout', vertical:true,
     notes:[
-      [handle,6,'Recessed carry grips','Recessed grips make the board easier to carry and keep the deck clear.','left'],
-      [pack,50,'Battery pack','The textured lid sits flush with the deck so riders can stand over the pack.','left',92],
-      [plate,50,'Metal mounting plate','The plate ahead of the front grip anchors a scooter handlebar or other accessories.','right',6],
-      [pad,75,'EVA traction pad','Raised tread helps wet feet grip the board as the rider shifts weight.','right',92]
+      [handle,6,'Recessed carry grips','Side grips make the board easier to carry without taking up standing space.','left'],
+      [plate,42,'Metal mounting plate','The plate ahead of the grip anchors a scooter handlebar or other accessories.','right'],
+      [pack,57,'Battery pack','The lid sits flush with the deck so riders can stand over the pack.','left'],
+      [pad,77,'EVA traction pad','Raised tread helps wet feet grip the board as the rider shifts weight.','right']
     ]
   };
 }
@@ -21,10 +21,10 @@ function section(model,volume,material,points) {
     photo:model+'-parts', alt:'Removable pack above the board with the mast, intact drive unit and wings below',
     title:'Board and foil assembly',
     notes:[
-      [...battery,'Removable battery','Lift the pack out as one unit to charge it separately from the board.','right'],
       [...hull,volume+' '+material+' board',material==='carbon fiber'?'The carbon fiber shell keeps the board stiff without adding much weight.':'Expanded polypropylene absorbs everyday knocks while keeping the board light for its volume.','left'],
-      [...mast,'Mast','The mast carries the board above the water while the drive and wings stay submerged.','right'],
-      [...wing,'Front wing','As speed builds, the broad foil generates lift and raises the board clear of the surface.','left']
+      [...battery,'Removable battery','Lift the pack out as one unit to charge it separately from the board.','right'],
+      [...wing,'Front wing','As speed builds, the broad foil generates lift and raises the board clear of the surface.','left'],
+      [...mast,'Mast','The mast carries the board above the water while the drive and wings stay submerged.','right']
     ]
   };
 }
@@ -37,7 +37,7 @@ export const products = [
     models:[variants[0]], variants, brief:compact,
     feature:'75 L carbon fiber construction',
     plates:[
-      section('coral','75 L','carbon fiber',[[58,6],[25,33],[72,57],[60,91]]),
+      section('coral','75 L','carbon fiber',[[58,6],[32,33],[71,57],[60,91]]),
       deck('coral-deck',39,89,36,63)
     ],
     gallery:[
@@ -52,7 +52,7 @@ export const products = [
     models:[variants[1]], variants, brief:compact,
     feature:'75 L carbon fiber construction',
     plates:[
-      section('master','75 L','carbon fiber',[[58,6],[25,33],[72,57],[60,91]]),
+      section('master','75 L','carbon fiber',[[58,6],[32,33],[71,57],[60,91]]),
       deck('master-deck',39,89,36,63)
     ],
     gallery:[
@@ -68,7 +68,7 @@ export const products = [
     brief:'Pro Plus and Lite share a 90 L expanded polypropylene board. Side grips keep the deck clear when carrying the eFoil to the water. The 3D model shows the Pro Plus.',
     feature:'A removable power system',
     plates:[
-      section('pro','90 L','EPP',[[58,6],[25,33],[72,57],[60,91]]),
+      section('pro','90 L','EPP',[[58,6],[32,33],[71,57],[60,91]]),
       deck('pro-plan',38,89,37,63)
     ],
     gallery:[
@@ -84,7 +84,7 @@ export const products = [
     brief:'A wide, buoyant 130 L board gives riders more room to find their balance. The front mount accepts a scooter handlebar for additional support.',
     feature:'From board to scooter',
     plates:[
-      section('max','130 L','EPP',[[64,6],[32,38],[75,57],[63,90]]),
+      section('max','130 L','EPP',[[64,6],[32,38],[74,57],[63,90]]),
       deck('max-deck',38,90,36,63)
     ],
     gallery:[
@@ -103,8 +103,8 @@ export const products = [
       photo:'remote-parts',alt:'Remote with lens, display, grip and trigger separated',title:'Control layout',
       notes:[
         [33,7,'Clear lens','The cover shields the display while keeping the readout visible.','left'],
-        [37,17,'Angled display','Speed and battery level face the rider, reducing the need to twist the wrist.','right'],
-        [11,55,'Throttle trigger','The trigger sits under the index finger so the rider can adjust power without changing grip.','left'],
+        [56,17,'Angled display','Speed and battery level face the rider, reducing the need to twist the wrist.','right'],
+        [14,55,'Throttle trigger','The trigger sits under the index finger so the rider can adjust power without changing grip.','left'],
         [74,72,'Contoured grip','The handle curves into the palm to support the remote as the rider changes stance.','right']
       ]
     }],
@@ -142,11 +142,11 @@ export const products = [
     brief:'A seated electric hydrofoil concept with a retractable rear foil. The rider can steer, monitor speed and adjust the foil from the handlebars.',
     feature:'A seated riding position',
     plates:[{
-      photo:'craft-deck',alt:'Cockpit seen from directly above',title:'Rider contact points',
+      photo:'craft-deck',alt:'Cockpit seen from directly above',title:'Rider contact points', vertical:true,
       notes:[
         [37,14,'Handlebar grips','The wide grips give the rider two stable points of contact while turning.','left'],
-        [37,50,'Central display','The rider can check speed, heading and battery level between the grips.','left',84],
-        [68,50,'Leather saddle','The raised rear edge supports the rider when accelerating from a seated position.','right',17],
+        [68,45,'Leather saddle','The raised rear edge supports the rider when accelerating from a seated position.','right'],
+        [37,54,'Central display','The rider can check speed, heading and battery level between the grips.','left'],
         [62,82,'Rubber footrests','Textured pads give both feet a secure place to brace against the deck.','right']
       ]
     }],

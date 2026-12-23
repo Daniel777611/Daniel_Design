@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import Link from 'next/link';
+import { PhytekCover } from '../components/ProjectCovers';
 import styles from './Interactive_design.module.css';
 import Image from 'next/image';
 
@@ -48,9 +49,9 @@ export default function HomePage() {
                                 </div>
                             </Link>
 
-                            <Link href="Interactive_design/projects/project2">
+                            <Link href="/Interactive_design/projects/project2">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/interactive_design/project2/1.jpg" alt="Project 2 Cover" className={styles.galleryImage} width={800} height={600}/>
+                                    <PhytekCover />
                                      {/*<h3 className={styles.galleryItemTitle}>Project 2</h3>*/}
                                 </div>
                             </Link>

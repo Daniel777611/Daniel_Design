@@ -8,10 +8,8 @@
     margin:auto;
     box-shadow:0 4px 9px #0002;
 }
-.all {grid-template-columns:repeat(6,minmax(0,1fr))}
-.all a {grid-column:span 2}
-.all a:nth-child(-n+2) {grid-column:span 3}
-.related {grid-template-columns:repeat(4,minmax(0,1fr))}
+.all {grid-template-columns:repeat(2,minmax(0,1fr))}
+.related {grid-template-columns:repeat(5,minmax(0,1fr))}
 .gallery a {
     position:relative;
     display:block;
@@ -22,18 +20,14 @@
     container-type:inline-size;
 }
 .gallery a:focus-visible {outline:2px solid #ff8549;outline-offset:-2px;z-index:1}
-.gallery img {display:block;width:100%;height:100%;object-fit:contain}
-.waydoo {
-    position:absolute;
-    inset:0;
-    background:radial-gradient(ellipse 62% 93% at 67% 52%,#41454c,#15181d 65%,#090b0e);
-}
-.waydoo img {position:absolute;width:76%;height:86%;inset:5% 4% auto auto}
-.waydoo span {position:absolute;bottom:6%;left:5%;font-size:5cqw;font-weight:510;letter-spacing:-.055em}
+.gallery a > img {display:block;width:100%;height:100%;object-fit:contain}
 .sold {position:absolute;left:4%;top:5%;font-size:clamp(10px,2.3cqw,15px);color:#fff}
-@media(max-width:960px){.related{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:601px) and (max-width:960px){
+    .related{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .related a{grid-column:span 2}
+    .related a:nth-child(-n+2){grid-column:span 3}
+}
 @media(max-width:600px){
     .all,.related{grid-template-columns:1fr}
-    .all a,.all a:nth-child(-n+2){grid-column:1}
     .gallery{padding-block:1rem}
 }

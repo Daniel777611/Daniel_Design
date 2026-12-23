@@ -29,6 +29,33 @@ const offsets={
   motor:{grip:[.11,.08,0],clamp:[.21,0,0],drive:[0,-.16,0]},
 };
 
+// Use the original orthographic graphics as texture coordinates on the
+// actual nameplate. The plate shares its transform with the body when raised.
+const deckPrints = {
+  master: {part:10, source:'master-deck', bounds:[1532,324,1644,490]},
+  coral:  {part:10, source:'coral-deck',  bounds:[1613,340,1730,516]},
+  pro:    {part:19, source:'pro-plan',    bounds:[1080,228,1156,345]},
+  max:    {part:1743,source:'max-deck',   bounds:[1602,334,1691,468]},
+};
+function fitDeckPrint(mesh, texture, bounds) {
+  const [x0,y0,x1,y1]=bounds;
+  const {width,height}=texture.image;
+  const geometry=mesh.geometry, pos=geometry.attributes.position;
+  geometry.computeBoundingBox();
+  const {min,max}=geometry.boundingBox;
+  const uv=new Float32Array(pos.count*2);
+  for(let i=0;i<pos.count;i++){
+    const u=(max.z-pos.getZ(i))/(max.z-min.z);
+    const v=(pos.getX(i)-min.x)/(max.x-min.x);
+    uv[i*2]=(x0+u*(x1-x0))/width;
+    uv[i*2+1]=1-(y0+v*(y1-y0))/height;
+  }
+  geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+  const mat=mesh.material;
+  mat.map=texture;mat.color.setScalar(1);mat.metalness=.06;mat.roughness=.56;
+  mat.polygonOffset=true;mat.polygonOffsetFactor=-.5;mat.polygonOffsetUnits=-1;
+}
+
 function finish(mesh,model) {
   const mat=mesh.material;
   const [,number,group]=mat.name.split('_');
@@ -39,7 +66,7 @@ function finish(mesh,model) {
       mat.color.set(0xa4a6aa);mat.metalness=.84;mat.roughness=.32;
       if(mat.isMeshPhysicalMaterial){mat.clearcoat=.22;mat.clearcoatRoughness=.35;}
     } else if(id===423 || id===430) {
-      mat.color.set(0xaa1005);mat.emissive.set(0xff1906);mat.emissiveIntensity=1.4;
+      mat.color.set(0xaa1005);mat.emissive.set(0xff1906);mat.emissiveIntensity=4;
     } else if(id!==476){
       mat.color.set([267,274].includes(id)?0x292929:0x181a1d);
       mat.roughness=id===124?.8:([267,274].includes(id)?.57:.4);
@@ -127,12 +154,19 @@ export async function mount(host,files,model,signal,onError) {
   const release=()=>asset.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});
   if(signal.aborted){release();return}
   // The LCD must already be lit on the very first interactive frame.
-  let lcd;
+  let lcd, ink;
+  const layout=deckPrints[model];
+  if(layout){
+    try{
+      ink=await new T.TextureLoader().loadAsync(files+layout.source+'.webp');
+      ink.colorSpace=T.SRGBColorSpace;
+    }catch(error){release();throw error}
+  }
   if(model==='remote'){
     try{lcd=await new T.TextureLoader().loadAsync(files+'display.png')}
     catch(error){release();throw error}
   }
-  if(signal.aborted){lcd?.dispose();release();return}
+  if(signal.aborted){ink?.dispose();lcd?.dispose();release();return}
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
   const canvas=renderer.domElement;
@@ -157,6 +191,16 @@ export async function mount(host,files,model,signal,onError) {
   }
   const type=isMotor?'motor':model==='craft'||model==='remote'?model:'board';
   if(type==='board')renderer.toneMappingExposure=.87;
+  // Use lights just outside the red lens so the beam reaches the deck,
+  // not only the pixels on the lamp itself.
+  if(model==='craft') {
+    for(const x of [-.075,.075]){
+      const spill=new T.PointLight(0xff1809,.085*scale*scale,.93*scale,2);
+      spill.position.set(x,.591,-1.02);
+      asset.add(spill);
+    }
+  }
+  if(ink)ink.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const moves=[],meshes=[],contact={value:1};
   // The original assembly stays upright. Change elevation with the camera,
   // never by rolling the product away from its physical vertical axis.
@@ -164,6 +208,7 @@ export async function mount(host,files,model,signal,onError) {
   asset.traverse(mesh=>{
     if(!mesh.isMesh)return;
     const group=finish(mesh,model),delta=offsets[type]?.[group?.replace(/Tread$/, '')];
+    if(ink && mesh.material.name===model+'_'+layout.part+'_body')fitDeckPrint(mesh,ink,layout.bounds);
     if(delta){
       // Meshopt decodes positions through a quantized parent transform.
       const toLocal=new T.Matrix3().setFromMatrix4(mesh.parent.matrixWorld).invert()

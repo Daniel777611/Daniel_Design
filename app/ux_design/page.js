@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import Link from 'next/link';
+import { CuraCover } from '../components/ProjectCovers';
 import styles from './ux_design.module.css';
 import Image from 'next/image';
 
@@ -16,7 +17,7 @@ export default function HomePage() {
                  </Link>
                 <nav>
                     <ul className={styles.navList}>
-                        <li><Link href="ux_design/#project-gallery">Projects</Link></li>
+                        <li><Link href="/ux_design#project-gallery">Projects</Link></li>
                         <li><Link href="/Contact">Contact</Link></li>
                     </ul>
                 </nav>
@@ -40,6 +41,9 @@ export default function HomePage() {
                 <div className={styles.galleryContainer}>
                         {/*<h2 className={styles.galleryTitle}>My Projects</h2>*/}
                         <div className={styles.galleryGrid}>
+                            <Link href="/ux_design/projects/cura-guardian-sling" aria-label="Cura Guardian Sling · 2026 IDA Honorable Mention">
+                                <div className={styles.galleryItem}><CuraCover /></div>
+                            </Link>
 
                             <Link href="/ux_design/projects/project1">
                                 <div className={styles.galleryItem}>

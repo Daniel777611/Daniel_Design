@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import Link from 'next/link';
+import { CuraCover, WaydooCover, PhytekCover } from './components/ProjectCovers';
 import styles from './home.module.css';
 import { useRef } from 'react';
 import Image from 'next/image';
@@ -126,7 +127,7 @@ export default function HomePage() {
 
                             <Link href="/ux_design">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/ux_design/cover/1.jpg" alt="uxDesignCover" className={styles.galleryImage} width={800} height={600} />
+                                    <div className={styles.featured}><CuraCover /></div>
                                     <div className={styles.overlay}>
                                     <span className={styles.overlayText}>UX Design</span>
                                     </div>
@@ -144,7 +145,7 @@ export default function HomePage() {
 
                             <Link href="/Interactive_design">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/interactive_design/cover/1.jpg" alt="interactiveDesignCover" className={styles.galleryImage} width={800} height={600} />
+                                    <div className={styles.featured}><PhytekCover /></div>
                                     <div className={styles.overlay}>
                                     <span className={styles.overlayText}>Interactive Design</span>
                                     </div>
@@ -153,7 +154,7 @@ export default function HomePage() {
 
                             <Link href="/industrial_design">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/industrial_design/cover/1.jpg" alt="industrialDesignCover" className={styles.galleryImage} width={800} height={600} />
+                                    <div className={styles.featured}><WaydooCover /></div>
                                     <div className={`${styles.overlay} ${styles.overlayIndustrial}`}>
                                     <span className={styles.overlayText}>Industrial Design</span>
                                     </div>
