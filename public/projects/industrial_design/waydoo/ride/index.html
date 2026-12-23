@@ -7,14 +7,41 @@
   <meta name="description" content="Explore the original Waydoo hydrofoil, take it out on the water, and operate the rear foil.">
   <title>Waydoo · Hydrofoil</title>
   <link rel="icon" href="../coral.webp" type="image/svg+xml">
-  <link rel="stylesheet" href="experience-nav.css">
-  <link rel="stylesheet" href="waydoo/waydoo.css?v=stance4">
+  <link rel="stylesheet" href="experience-nav.css?v=exit1">
+  <link rel="stylesheet" href="waydoo/waydoo.css?v=exit1">
   <script type="importmap">{"imports":{"three":"/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js"}}</script>
-  <script type="module" src="waydoo/waydoo.js?v=arms5"></script>
+  <script type="module" src="waydoo/waydoo.js?v=exit1"></script>
 </head>
 <body>
   <main id="viewport" aria-label="Waydoo hydrofoil 3D experience"></main>
-  <nav class="project-switcher"><a href="/industrial_design/projects/waydoo/watercraft">← Waydoo</a></nav>
+  <button id="exit-ride" type="button">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M4 4L16 16M16 4L4 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <span>Exit ride</span>
+  </button>
+  <script>
+    // Make exit available even while the 3D modules or models are loading.
+    (function(){
+      const options = new URLSearchParams(location.search);
+      const products = new Map([
+        ['master','master-plus'], ['coral','master-plus-sunset'],
+        ['pro','pro-plus-lite'], ['max','max-plus']
+      ]);
+      function exitRide(){
+        if (options.get('embed') === '1' && window.parent !== window) {
+          window.parent.postMessage({type:'waydoo-exit'}, location.origin);
+          return;
+        }
+        const slug = products.get(options.get('board')) || 'watercraft';
+        location.replace('/industrial_design/projects/waydoo/' + slug);
+      }
+      document.getElementById('exit-ride').addEventListener('click', exitRide);
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !event.repeat) exitRide();
+      });
+    })();
+  </script>
   <div class="view-toolbar">
     <div class="controls view-controls" role="group" aria-label="View and water">
       <button id="product-mode" type="button" aria-pressed="true" disabled>Product</button>

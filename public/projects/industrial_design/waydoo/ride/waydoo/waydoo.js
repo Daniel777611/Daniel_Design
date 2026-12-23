@@ -58,13 +58,10 @@ const surfing=['master','coral','pro','max'].includes(boardKey);
 const embedded=viewOptions.get('embed')==='1';
 if (embedded || surfing) {
   document.querySelector('.view-controls').hidden=true;
-  document.querySelector('.project-switcher').hidden=embedded;
   document.body.dataset.session='ride';
 }
 if (surfing) {
   document.body.dataset.board=boardKey;
-  const path={master:'master-plus',coral:'master-plus-sunset',max:'max-plus',pro:'pro-plus-lite'};
-  document.querySelector('.project-switcher a').href='/industrial_design/projects/waydoo/'+path[boardKey];
   document.title='Waydoo · Flyer EVO';
   speedOutput.setAttribute('aria-live','off');
   speedOutput.setAttribute('aria-label','Speed in km/h');
@@ -362,6 +359,7 @@ async function start() {
     if (!ride) previewTimeLeft = 0;
     setPerspective(false);
     document.body.dataset.mode = ride ? 'ride' : 'product';
+    document.querySelector('#exit-ride span').textContent = ride ? 'Exit ride' : 'Back to Waydoo';
     productButton.setAttribute('aria-pressed', String(!ride));
     rideButton.setAttribute('aria-pressed', String(ride));
     $('ride-panel').hidden = !ride;

@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {files} from './collection';
 import s from './marine.module.css';
 
@@ -11,9 +11,21 @@ export default function SeaRide({model, name, letter}){
   const stage=useRef(null);
   const play=useRef(null);
   const craft=model==='craft';
-  const address=files+'ride/index.html?mode=ride&embed=1'+(craft?'':'&board='+model);
+  const address=files+'ride/index.html?mode=ride&embed=1&v=exit1'+(craft?'':'&board='+model);
   const updateVisibility=visible=>frame.current?.contentWindow?.postMessage(
     {type:'waydoo-visibility',visible},window.location.origin);
+
+  const stop=useCallback(async()=>{
+    if(document.fullscreenElement===stage.current){
+      try{await document.exitFullscreen()}catch{/* The browser may already be exiting. */}
+    }
+    setFull(false);
+    setActive(false);
+    requestAnimationFrame(()=>{
+      play.current?.scrollIntoView({block:'nearest',behavior:'instant'});
+      play.current?.focus({preventScroll:true});
+    });
+  },[]);
 
   useEffect(()=>{
     if(!active)return;
@@ -21,12 +33,18 @@ export default function SeaRide({model, name, letter}){
     const observer=new IntersectionObserver(([entry])=>updateVisibility(entry.isIntersecting));
     observer.observe(player);
     const changed=()=>setFull(document.fullscreenElement===stage.current);
+    const exit=event=>{
+      if(event.origin===window.location.origin && event.source===player.contentWindow &&
+          event.data?.type==='waydoo-exit')stop();
+    };
+    window.addEventListener('message',exit);
     document.addEventListener('fullscreenchange',changed);
     return ()=>{
+      window.removeEventListener('message',exit);
       observer.disconnect();
       document.removeEventListener('fullscreenchange',changed);
     };
-  },[active]);
+  },[active,stop]);
 
   useEffect(()=>{
     if(!full||document.fullscreenElement)return;
@@ -50,12 +68,6 @@ export default function SeaRide({model, name, letter}){
     frame.current?.focus({preventScroll:true});
   }
 
-  function stop(){
-    if(document.fullscreenElement===stage.current)document.exitFullscreen();
-    setFull(false);setActive(false);
-    requestAnimationFrame(()=>play.current?.focus({preventScroll:true}));
-  }
-
   return <article className={s.group} id="ride">
     <h3><span>{letter}</span>On the water</h3>
     <figure className={s.wideStill}>
@@ -67,10 +79,7 @@ export default function SeaRide({model, name, letter}){
           <strong>{name}</strong>
           <p>Use WASD, the arrow keys or the on-screen controls. Drag to look around.</p>
         </div>
-        {active ? <div className={s.seaActions}>
-          <button onClick={toggle}>{full?'Exit full screen':'Full screen'}</button>
-          <button onClick={stop}>End ride</button>
-        </div> : <button className={s.playRide} ref={play} onClick={()=>setActive(true)}>
+        {active ? <button onClick={toggle}>{full?'Exit full screen':'Full screen'}</button> : <button className={s.playRide} ref={play} onClick={()=>setActive(true)}>
           <svg width="13" height="14" viewBox="0 0 13 14" aria-hidden="true"><path fill="currentColor" d="M1 0L13 7 1 14Z"/></svg>
           Start ride
         </button>}
@@ -82,7 +91,7 @@ export default function SeaRide({model, name, letter}){
         const visible=box.top<innerHeight && box.bottom>0;
         updateVisibility(visible);
         if(visible){
-          el.scrollIntoView({block:'nearest'});
+          el.scrollIntoView({block:'nearest',behavior:'instant'});
           el.focus({preventScroll:true});
         }
       }}/>}

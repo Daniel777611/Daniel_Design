@@ -14,8 +14,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid #505050; outline-offs
 #viewport, #viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 #viewport canvas { display: block; cursor: grab; touch-action: none; }
 #viewport canvas:active { cursor: grabbing; }
-.controls,
-.project-switcher {
+.controls {
   position: absolute;
   display: flex;
   gap: 3px;
@@ -37,10 +36,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #505050; outline-offs
   white-space: nowrap;
 }
 
-.project-switcher a { color: #505050; }
-.controls button:hover, .project-switcher a:hover { background: #ececec; }
-.controls button[aria-pressed="true"], .controls button.active,
-.project-switcher a[aria-current="page"] { background: #242424; color: #fff; }
+.controls button:hover { background: #ececec; }
+.controls button[aria-pressed="true"], .controls button.active { background: #242424; color: #fff; }
 .controls button:disabled { opacity: .48; cursor: wait; }
 
 .view-toolbar {
@@ -130,28 +127,23 @@ body[data-ride-camera="helm"] #viewport > canvas { cursor: default; }
   .drive-buttons button.active { color: white; background: #161616; }
 }
 
-body[data-mode="product"] .controls,
-body[data-mode="product"] .project-switcher {
+body[data-mode="product"] .controls {
   border-color: #ffffff30;
   background: #202020e8;
   color: #e7e7e7;
 }
-body[data-mode="product"] .project-switcher a,
 body[data-mode="product"] .controls button,
 body[data-mode="product"] .foil-info output { color: #d5d5d5; }
-body[data-mode="product"] .project-switcher a:hover,
 body[data-mode="product"] .controls button:hover,
 body[data-mode="product"] .foil-panel button { background: #373737; }
-body[data-mode="product"] .project-switcher a[aria-current="page"],
 body[data-mode="product"] .controls button[aria-pressed="true"] { background: #e5e5e5; color: #242424; }
 body[data-mode="product"] .view-controls #water-toggle[aria-pressed="true"] { background: #383838; color: #e9e9e9; }
 body[data-mode="product"] .foil-panel progress::-webkit-progress-bar { background: #444; }
 body[data-mode="product"] .foil-panel progress::-webkit-progress-value { background: #aaa; }
 
 @media (max-width: 650px) {
-  .project-switcher { left: max(12px, env(safe-area-inset-left)); transform: none; top: max(12px, env(safe-area-inset-top)); }
   .view-toolbar { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
-  .project-switcher a, .controls button { padding-inline: 8px; }
+  .controls button { padding-inline: 8px; }
   .foil-panel { right: max(12px, env(safe-area-inset-right)); bottom: 12px; min-width: 128px; grid-template-columns: auto auto; gap: 7px; }
   .ride-panel {
     right: max(12px, env(safe-area-inset-right));
