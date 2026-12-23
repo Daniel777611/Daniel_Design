@@ -9,7 +9,7 @@ const counter = n => String(n+1).padStart(2,'0');
 
 // Reserve the artwork area before lazy loading, including on deep links.
 const dimensions = {
-  'craft-deck':[1892,857], 'remote-parts':[1491,1742], 'open-parts':[1775,1640],
+  'craft-plan':[2560,1440], 'remote-parts':[1491,1742], 'open-parts':[1775,1640],
   'pro-parts':[1847,1804], 'master-parts':[1733,1798], 'coral-parts':[1734,1798],
   'max-parts':[1846,1564], 'pro-plan':[1339,573], 'max-deck':[1900,802],
   'master-deck':[1900,814], 'coral-deck':[2000,856]
@@ -20,7 +20,7 @@ function Diagram({ plate, index }) {
   const tag=String.fromCharCode(65+index);
   return <article className={s.group}>
     <h3><span>{tag}</span>{plate.title}</h3>
-    <div className={s.plate} data-vertical={!!plate.vertical}>
+    <div className={s.plate} data-vertical={!!plate.vertical} data-wide={plate.wide}>
       <div className={s.diagram}>
         <img src={files+plate.photo+'.webp'} alt={plate.alt} width={width} height={height} loading="lazy"/>
         {plate.notes.map(([x,y,label,benefit,side],i) => {
@@ -38,6 +38,9 @@ function Diagram({ plate, index }) {
           </div>
         })}
       </div>
+      {plate.wide && <dl className={s.mobileNotes}>{plate.notes.map(([,,label,benefit])=>
+        <div key={label}><dt>{label}</dt><dd>{benefit}</dd></div>
+      )}</dl>}
     </div>
   </article>
 }
@@ -47,8 +50,17 @@ function Details({product}){
     <div className={s.kicker}>Features &amp; benefits</div>
     <h2>{product.feature}</h2>
     {product.plates.map((plate,i)=><Diagram key={plate.photo} plate={plate} index={i}/>)}
-    {product.slug==='watercraft' && <FoilMotion />}
-    <div className={s.gallery}>
+    {product.slug==='watercraft' ? <>
+      <FoilMotion />
+      {product.gallery.map(([photo,title,caption],i)=>
+        <article className={s.group} key={photo}>
+          <h3><span>{String.fromCharCode(68+i)}</span>{title}</h3>
+          <figure className={s.wideStill}>
+            <img src={files+photo+'.webp?v=control3'} alt={product.title+' — '+title} width="2560" height="1440" loading="lazy"/>
+            <figcaption><p>{caption}</p></figcaption>
+          </figure>
+        </article>)}
+    </> : <div className={s.gallery}>
       {product.gallery.map(([photo,title,caption],i)=>
         <figure key={photo}>
           <div className={s.still}>
@@ -56,7 +68,7 @@ function Details({product}){
           </div>
           <figcaption><span>{counter(i)}</span><div><strong>{title}</strong><p>{caption}</p></div></figcaption>
         </figure>)}
-    </div>
+    </div>}
   </section>
 }
 

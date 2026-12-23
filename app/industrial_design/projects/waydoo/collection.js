@@ -141,20 +141,20 @@ export const products = [
   {
     slug:'watercraft', title:'Hydrofoil watercraft', family:'Ride concept',index:'Concept',
     models:[['craft','Watercraft']],concept:true,
-    brief:'A seated electric hydrofoil concept with a retractable rear foil. Raise the foil to bring it closer to the hull for transport.',
+    brief:'A seated electric hydrofoil concept. Use the control on the right to lift the rear foil for loading. Both masts detach for transport.',
     feature:'Riding and transport',
     plates:[{
-      photo:'craft-deck',alt:'Cockpit seen from directly above',title:'Rider contact points', vertical:true,
+      photo:'craft-plan',wide:true,alt:'Cockpit seen from directly above',title:'Rider contact points', vertical:true,
       notes:[
-        [37,14,'Handlebar grips','The wide grips give the rider two stable points of contact while turning.','left'],
-        [68,45,'Leather saddle','The raised rear edge supports the rider when accelerating from a seated position.','right'],
-        [37,54,'Central display','The rider can check speed, heading and battery level between the grips.','left'],
-        [62,82,'Rubber footrests','Textured pads give both feet a secure place to brace against the deck.','right']
+        [41.25,34,'Handlebar grips','Wide grips steady the rider through turns.','left'],
+        [60,48,'Leather saddle','The raised edge supports the rider during acceleration.','right'],
+        [40.7,51,'Central display','Speed, heading and battery level sit between the grips.','left'],
+        [61,63,'Rubber footrests','Textured pads help the rider brace on a wet deck.','right']
       ]
     }],
     gallery:[
-      ['craft','Bow perspective','The central body rises from the hull to support the handlebars.'],
-      ['craft-aft','Stern perspective','A slim tail light sits beneath the seat, above the rear deck.'],
+      ['craft-bow','Bow perspective','The central body rises from the hull to support the handlebars.'],
+      ['craft-aft','Stern perspective','A red light beneath the saddle stays on as the rear foil moves. The white indicator on the control box shows when the lift is active.'],
       ['craft-beam','Side profile','The front and rear foils carry the hull above the surface once the craft gains speed.'],
       ['craft-cockpit','Cockpit detail','The leather panel ahead of the saddle provides a soft contact surface for the rider’s knees.']
     ]

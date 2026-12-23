@@ -52,18 +52,30 @@ export default function Viewer({item}){
       </button>
     </div>
     <div className={s.frame}>
-      {!ready && <img className={s.poster} fetchPriority="high" src={files+'hero-'+model+'.webp'+(model==='craft'?'?v=lift':'')} alt={item.title}/>}
+      {!ready && <img className={s.poster} fetchPriority="high" src={files+'hero-'+model+'.webp'+(model==='craft'?'?v=control2':'')} alt={item.title}/>}
       <div className={s.viewport} ref={host} style={{opacity:ready?1:0}} aria-label={item.title+' interactive 3D view'} />
+      {model==='craft' && ready && (
+        <button type="button" className={s.lift} data-state={foil} onClick={toggleFoil}
+            aria-busy={moving} aria-disabled={moving} aria-live="polite"
+            aria-label={moving?(foil==='raising'?'Raising rear foil':'Lowering rear foil'):raised?'Lower rear foil':'Raise rear foil'}>
+          <span className={s.keycap} aria-hidden="true">
+            <svg viewBox="0 0 80 80" fill="none" className={s.dial}>
+              <circle cx="40" cy="40" r="34" stroke="currentColor" strokeWidth="1.5"/>
+              <circle cx="40" cy="40" r="34" stroke="#ffb283" strokeWidth="2.5" pathLength="100" strokeDasharray="100" strokeDashoffset="100"/>
+            </svg>
+            <svg viewBox="0 0 48 48" fill="none" className={s.foilIcon}>
+              <path d="M5 37Q19 31 24 32Q29 31 43 37Q33 36 24 37Q15 36 5 37Z" fill="currentColor"/>
+              <path d={raised||foil==='lowering'?'M15 10L24 17L33 10M15 19L24 26L33 19':'M15 17L24 10L33 17M15 26L24 19L33 26'}
+                    stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </span>
+          <span>{moving?(foil==='raising'?'Raising…':'Lowering…'):raised?'Lower foil':'Raise foil'}</span>
+        </button>
+      )}
     </div>
     <div className={s.controls}>
       {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly view':'Drag to rotate'}<span className={s.wheelHint}>· Scroll to zoom</span></span>
-      {model==='craft' ? <button type="button" className={s.lift} disabled={moving}
-          aria-live="polite" aria-busy={moving} onClick={toggleFoil}>
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <path d={raised||foil==='lowering'?'M4 3h12M10 6v11M5 12l5 5 5-5':'M4 17h12M10 14V3M5 8l5-5 5 5'}/>
-        </svg>
-        {moving?(foil==='raising'?'Raising…':'Lowering…'):raised?'Lower rear foil':'Raise rear foil'}
-      </button> : <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
+      {model!=='craft' && <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
       <div className={s.tools}>
         <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>
         <button type="button" aria-label="Zoom in" onClick={()=>engine.current?.zoom(1/1.17)}>+</button>
