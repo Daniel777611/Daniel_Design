@@ -37,7 +37,7 @@ export default function Viewer({item}){
           </Link>)}
       </div>}
       {item.models.length>1 && <div className={s.switcher}>{item.models.map(([key,label])=>
-        <button type="button" key={key} aria-pressed={model===key} onClick={()=>set(key)}>
+        <button type="button" key={key} aria-pressed={model===key} onClick={()=>{if(model!==key){stage("loading");set(key)}}}>
           {['coral','master'].includes(key) && <span className={s[key]}/>}{label}
         </button>)}</div>}
       <button type="button" className={s.expand} onClick={()=>expand(!expanded)} aria-label={expanded?'Close full view':'Expand model'}>
@@ -45,11 +45,11 @@ export default function Viewer({item}){
       </button>
     </div>
     <div className={s.frame}>
-      {!ready && <img className={s.poster} src={files+model+'.webp?v=studio2'} alt={item.title}/>}
+      {!ready && <img className={s.poster} fetchPriority="high" src={files+'hero-'+model+'.webp'} alt={item.title}/>}
       <div className={s.viewport} ref={host} style={{opacity:ready?1:0}} aria-label={item.title+' interactive 3D view'} />
     </div>
     <div className={s.controls}>
-      {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly view':'Drag to rotate'}</span>
+      {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly view':'Drag to rotate'}<span className={s.wheelHint}>· Scroll to zoom</span></span>
       {model!=='craft' && <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
       <div className={s.tools}>
         <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>

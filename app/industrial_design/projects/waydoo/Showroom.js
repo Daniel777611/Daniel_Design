@@ -12,13 +12,12 @@ function Diagram({ plate, index }) {
     <div className={s.plate}>
       <div className={s.diagram}>
         <img src={files+plate.photo+'.webp'} alt={plate.alt} loading="lazy"/>
-        {plate.notes.map(([x,y,label,benefit,side,endpoint],i) => {
+        {plate.notes.map(([x,y,label,benefit,side,endpoint=y],i) => {
           const left=side==='left';
           const end=left? -5:105;
-          const bend=left?Math.max(1,x-13):Math.min(99,x+13);
           return <div key={label} className={s.annotation}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <polyline points={x+','+y+' '+bend+','+endpoint+' '+end+','+endpoint} />
+              <line x1={x} y1={y} x2={end} y2={endpoint} />
             </svg>
             <span className={s.pin} aria-hidden="true" style={{left:x+'%',top:y+'%'}}>{counter(i)}</span>
             <div className={left?s.leftLabel:s.rightLabel} style={{top:endpoint+'%'}}>

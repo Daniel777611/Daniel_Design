@@ -1,5 +1,6 @@
 "use client"; // Enables client-side interactivity
 
+import ProjectGallery from '../../ProjectGallery';
 import styles from './project3.module.css';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
@@ -446,31 +447,7 @@ export default function Project3() {
 
             </div>
 
-            {/* ProjectGallery Section */}
-            <section id="project-gallery" className={styles.gallerySection}>
-                <div className={styles.galleryContainer}>
-                    <div className={styles.galleryGrid}>
-                        <Link href="/industrial_design/projects/project1">
-                            <div className={styles.galleryItem}>
-                                <Image src="/projects/industrial_design/project1/1.jpg" alt="Project 1 Cover" width={800} height={600} className={styles.galleryImage} />
-                            </div>
-                        </Link>
-
-                        <Link href="/industrial_design/projects/project2">
-                            <div className={styles.galleryItem}>
-                                <Image src="/projects/industrial_design/project2/1.jpg" alt="Project 2 Cover" width={800} height={600} className={styles.galleryImage} />
-                            </div>
-                        </Link>
-
-
-                        <Link href="/industrial_design/projects/project4">
-                            <div className={styles.galleryItem}>
-                                <Image src="/projects/industrial_design/project4/1.jpg" alt="Project 4 Cover" width={800} height={600} className={styles.galleryImage} />
-                            </div>
-                        </Link>
-                    </div>
-                </div>
-            </section>
+            <ProjectGallery current="project3" />
 
 
            <div className={styles.sectionSeparator}>

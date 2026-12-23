@@ -1,5 +1,6 @@
 "use client"; // Enables client-side interactivity
 
+import ProjectGallery from '../../ProjectGallery';
 import styles from './project1.module.css';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
@@ -401,38 +402,7 @@ export default function Project1() {
 
 
 
-             {/* ProjectGallery Section */}
-             <section id="project-gallery" className={styles.gallerySection}>
-                <div className={styles.galleryContainer}>
-                    <div className={styles.galleryGrid}>
-
-                        <Link href="/industrial_design/projects/project2">
-                            <div className={styles.galleryItem}>
-                                <Image src="/projects/industrial_design/project2/1.jpg" alt="Project 2 Cover" width={800} height={600} className={styles.galleryImage} />
-                            </div>
-                        </Link>
-
-
-                        <Link href="/industrial_design/projects/project3">
-                                <div className={styles.galleryItem}>
-                                    <Image src="/projects/industrial_design/project3/1.jpg" alt="Project 3 Cover" className={styles.galleryImage} width={800} height={600} />
-                                    {/*<h3 className={styles.galleryItemTitle}>Project 3</h3>*/}
-                                </div>
-                            </Link>
-
-
-                            <Link href="/industrial_design/projects/project4">
-                                <div className={styles.galleryItem}>
-                                    <Image src="/projects/industrial_design/project4/1.jpg" alt="Project 4 Cover" className={styles.galleryImage} width={800} height={600} />
-                                    {/*<h3 className={styles.galleryItemTitle}>Project 3</h3>*/}
-                                </div>
-                            </Link>
-
-
-
-                    </div>
-                </div>
-            </section>
+            <ProjectGallery current="project1" />
 
         
 

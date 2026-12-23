@@ -47,11 +47,15 @@ function finish(mesh,model) {
     }
   }
   if(mat.transparent){mat.depthWrite=false;mesh.renderOrder=id===891?2:1}
-  const graphic=['master','coral'].includes(model) && [11,13,14,15,16,17,18,88,89,90,91].includes(id);
+  const carbonBoard=model==='master'||model==='coral';
+  const graphic=carbonBoard && group==='body' && [11,13,14,15,16,17,18,88,89,90,91].includes(id);
   const tread=group?.endsWith('Tread');
-  if(tread){
-    // Avoid black glints on the sub-pixel vertical walls of the embossed EVA.
-    mat.roughness=.94;mat.metalness=0;
+  const eva=carbonBoard?[2,3].includes(id):model==='max'?[1585,1603].includes(id):model==='pro'&&[25,26].includes(id);
+  if(eva||tread){
+    // The pad and its raised cells have separate geometry but identical source
+    // colors. Recesses receive less diffuse light than the tops of the cells.
+    mat.color.multiplyScalar(tread ? .83 : .48);
+    mat.roughness=tread ? .76 : .88;mat.metalness=0;
   }
   if(group==='wing'){mat.roughness=.37;mat.color.multiplyScalar(1.26)}
   if(graphic) {
@@ -59,7 +63,7 @@ function finish(mesh,model) {
   }
   // Fine grain stays attached to the actual surface during orbit. Fade it below pixel size.
   if(!mat.transparent && !graphic && id!==480) {
-    const density=model==='remote'?1200:620;
+    const density=model==='remote'?1200:eva?460:620;
     mat.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 vFinish;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',
         '#include <worldpos_vertex>\nvFinish=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -78,15 +82,41 @@ function finish(mesh,model) {
          // Integrate it into the deck normal until the user moves in close.
          vec3 deckNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
          float pixelSize=length(fwidth(vFinish));
-         float blend=.68+.27*smoothstep(.00065,.0029,pixelSize);
+         float top=clamp(dot(normal,deckNormal),0.,1.);
+         float blend=.23+.55*smoothstep(.0008,.004,pixelSize);
+         diffuseColor.rgb*=mix(.57,1.,smoothstep(.02,.94,top));
          normal=normalize(mix(normal,deckNormal,blend));`);
       const edge = group==='wing' || group==='mast' || model==='open' || model==='closed';
       if(edge) shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
         'float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight+=vec3(.095,.121,.16)*rim;\n#include <opaque_fragment>');
     };
-    mat.customProgramCacheKey=()=>model+'-grain-'+group;
+    mat.customProgramCacheKey=()=>model+'-grain-'+group+'-'+density;
   }
   return group;
+}
+
+// Keep the backlight local to the display. A soft falloff on the actual
+// lens and button surround follows the screen instead of tinting the whole grip.
+function illuminateLens(mesh,asset,contact){
+  const mat=mesh.material;
+  const lens=mat.transparent;
+  const lid=mat.name.startsWith('remote_891_');
+  const toBody=asset.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.toBody={value:toBody};
+    shader.uniforms.contact=contact;
+    shader.vertexShader='uniform mat4 toBody; varying vec3 vPanel;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvPanel=(toBody*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 vPanel; uniform float contact;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+      `vec2 delta=abs(vPanel.xz-vec2(0.,-.03573))-vec2(.01241,.0153);
+       float edgeDistance=length(max(delta,0.))+min(max(delta.x,delta.y),0.);
+       float proximity=smoothstep(.107,.117,vPanel.y)*${lid?'contact':'1.'};
+       float spill=exp(-abs(edgeDistance)*300.)*proximity;
+       ${lens?'diffuseColor.a*=mix(1.,.035,proximity*(1.-smoothstep(-.0002,.001,edgeDistance)));':''}
+       outgoingLight+=vec3(.78,.9,1.)*spill*${lens?'1.5':'.74'};
+       #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey=()=>mat.name+'-lcd';
 }
 
 export async function mount(host,files,model,signal,onError) {
@@ -96,10 +126,17 @@ export async function mount(host,files,model,signal,onError) {
   const {scene:asset}=await loader.parseAsync(await res.arrayBuffer(),files);
   const release=()=>asset.traverse(m=>{if(m.isMesh){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}});
   if(signal.aborted){release();return}
+  // The LCD must already be lit on the very first interactive frame.
+  let lcd;
+  if(model==='remote'){
+    try{lcd=await new T.TextureLoader().loadAsync(files+'display.png')}
+    catch(error){release();throw error}
+  }
+  if(signal.aborted){lcd?.dispose();release();return}
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
   const canvas=renderer.domElement;
-  host.append(canvas);canvas.tabIndex=0;canvas.setAttribute('aria-label','3D model. Drag or use the arrow keys to rotate.');
+  host.append(canvas);canvas.tabIndex=0;canvas.setAttribute('aria-label','3D model. Drag or use arrow keys to rotate. Scroll here to zoom.');
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(14.5,1,.5,72);
   const environment=studioMap(renderer);scene.environment=environment.texture;scene.environmentIntensity=.92;
   const lights=[[3,5,2,1.25,0xfff4eb],[-3,2,-4,2,0xe1eeff],[0,-3,4,.65,0xc8ddff]];
@@ -119,7 +156,8 @@ export async function mount(host,files,model,signal,onError) {
 
   }
   const type=isMotor?'motor':model==='craft'||model==='remote'?model:'board';
-  const moves=[],meshes=[];
+  if(type==='board')renderer.toneMappingExposure=.87;
+  const moves=[],meshes=[],contact={value:1};
   // The original assembly stays upright. Change elevation with the camera,
   // never by rolling the product away from its physical vertical axis.
   rig.updateMatrixWorld(true);
@@ -141,9 +179,13 @@ export async function mount(host,files,model,signal,onError) {
         uv[2*i]=(pos.getX(i)-b.min.x)/span.x;uv[2*i+1]=1-(pos.getZ(i)-b.min.z)/span.z;
       }
       mesh.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
-      const map=new T.TextureLoader().load(files+'display.png',()=>{if(!signal.aborted)invalidate()});
-      map.colorSpace=T.SRGBColorSpace;
-      mesh.material.dispose();mesh.material=new T.MeshBasicMaterial({map,side:T.DoubleSide});
+      lcd.colorSpace=T.SRGBColorSpace;
+      lcd.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+      mesh.material.dispose();
+      mesh.material=new T.MeshBasicMaterial({map:lcd,side:T.DoubleSide,toneMapped:false});
+      mesh.material.color.setScalar(1.22);
+    }else if(model==='remote' && /^remote_(21|891|284)_/.test(mesh.material.name)){
+      illuminateLens(mesh,asset,contact);
     }
     meshes.push(mesh);
   });
@@ -151,13 +193,14 @@ export async function mount(host,files,model,signal,onError) {
   orbit.enablePan=false;orbit.enableZoom=false;orbit.enableDamping=!matchMedia("(prefers-reduced-motion: reduce)").matches;orbit.dampingFactor=.28;
   orbit.rotateSpeed=.51;orbit.mouseButtons.RIGHT=T.MOUSE.ROTATE;
   orbit.minDistance=1.5;orbit.maxDistance=Infinity;
-  const view=new T.Vector3(...(is75?[1,-.87,-.89]:isMotor?[.52,.25,-1]:type==='craft'?[1,.42,.68]:model==='remote'?[-1,1,.52]:[-1,.62,.91])).normalize();
+  const view=new T.Vector3(...(isMotor?[.52,.25,-1]:type==='craft'?[1,.42,.68]:model==='remote'?[-1,1,.52]:[-1,.59,-.69])).normalize();
   camera.position.copy(view).multiplyScalar(8);
   const noMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let last=0,raf=0,amount=0,target=0,zoom=1,baseDistance=8,spreadDistance=8;
+  let last=0,raf=0,amount=0,target=0,zoom=1,zoomTarget=1,zoomTime=0,baseDistance=8,spreadDistance=8;
   let liftCamera=false,initialPhi=0;
   orbit.addEventListener('start',()=>{liftCamera=false});
   const pose=t=>{
+    contact.value=Math.exp(-8*t);
     for(const [mesh,start,delta] of moves)mesh.position.copy(start).addScaledVector(delta,t);
     if(type==='board')rig.position.y=-.15*t*scale;
   };
@@ -191,6 +234,14 @@ export async function mount(host,files,model,signal,onError) {
   function tick(){
     raf=0;
     if(signal.aborted)return;
+    if(zoom!==zoomTarget){
+      const now=performance.now();
+      zoom=noMotion?zoomTarget:T.MathUtils.damp(zoom,zoomTarget,20,Math.max(.006,(now-zoomTime)/1000));
+      zoomTime=now;
+      if(Math.abs(zoom-zoomTarget)<.0005)zoom=zoomTarget;
+      camera.position.setLength(distance());
+      invalidate();
+    }
     if(amount!==target){
       const now=performance.now();
       amount=noMotion?target:T.MathUtils.damp(amount,target,8,Math.max(.01,(now-last)/1000));
@@ -210,8 +261,8 @@ export async function mount(host,files,model,signal,onError) {
     renderer.setSize(w,h,false);camera.aspect=w/h;
     const halfFov=Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.min(1,camera.aspect));
     // The straight-line interpolation of every vertex lies inside the
-    // interpolated sphere. A six-percent gutter also clears the UI on mobile.
-    const framing=1/Math.sin(Math.atan(.88*Math.tan(halfFov)));
+    // interpolated sphere. Keep 3.5% on each side even at the widest angle.
+    const framing=1/Math.sin(Math.atan(.93*Math.tan(halfFov)));
     baseDistance=radius*framing;
     spreadDistance=spreadRadius*framing;
     // Preserve depth precision across portrait full view and the manual zoom range.
@@ -223,6 +274,17 @@ export async function mount(host,files,model,signal,onError) {
   }
   const observer=new ResizeObserver(resize);observer.observe(host);resize();
   orbit.addEventListener('change',invalidate);
+  function magnify(factor){
+    if(zoom===zoomTarget)zoomTime=performance.now();
+    zoomTarget=T.MathUtils.clamp(zoomTarget*factor,.4,1.6);
+    invalidate();
+  }
+  canvas.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.metaKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    e.preventDefault();
+    const unit=e.deltaMode===1?16:e.deltaMode===2?host.clientHeight:1;
+    magnify(Math.exp(T.MathUtils.clamp(e.deltaY*unit,-150,150)*.00155));
+  },{passive:false,signal});
   canvas.addEventListener('webglcontextlost',onError,{signal});
   canvas.addEventListener('keydown',e=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
@@ -241,14 +303,14 @@ export async function mount(host,files,model,signal,onError) {
     separate(on){
       if(!moves.length)return;
       if(on){
-        zoom=1;
+        zoom=zoomTarget=1;
         const s=new T.Spherical().setFromVector3(camera.position);
         liftCamera=type==='board' && amount===0 && (s.phi>1.45 || s.phi<.62);
         initialPhi=s.phi;
       }else liftCamera=false;
       last=performance.now();target=on?1:0;invalidate();
     },
-    zoom(f){zoom=T.MathUtils.clamp(zoom*f,.4,1.6);camera.position.setLength(distance());invalidate()},
-    reset(){liftCamera=false;last=performance.now();target=0;zoom=1;camera.position.copy(view).multiplyScalar(distance());orbit.update();invalidate()},
+    zoom:magnify,
+    reset(){liftCamera=false;last=performance.now();target=0;zoom=zoomTarget=1;camera.position.copy(view).multiplyScalar(distance());orbit.update();invalidate()},
   };
 }

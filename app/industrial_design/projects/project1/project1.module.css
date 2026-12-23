@@ -250,67 +250,6 @@
 
 
 
-/* Gallery Section Styling */
-.gallerySection {
-    background-color: transparent;
-    padding: 2rem 2rem;
-}
-
-.galleryContainer {
-    max-width: 1200px;
-    margin: 0 auto;
-    text-align: center;
-    background-color: transparent;
-}
-
-.galleryTitle {
-    font-size: 24px;
-    font-weight: 600;
-    color: #242424;
-    margin-bottom: 2rem;
-}
-
-.galleryGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); /* Responsive grid */
-    gap: 0rem; /* Space between items */
-    justify-content: center;
-}
-
-.galleryItem {
-    position: relative;
-    background-color: white;
-    border-radius: 0px;
-    overflow: hidden;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-    cursor: pointer;
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
-    text-align: center;
-}
-
-.galleryItem:hover {
-    transform: translateY(-5px); /* Lift on hover */
-    box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15);
-    opacity: 0.8;
-}
-
-.galleryImage {
-    width: 100%;
-    height: auto;
-    display: block;
-    object-fit: cover; /* Maintain aspect ratio, fill space */
-    border-bottom: 1px solid #e0e0e0;
-}
-
-.galleryItemTitle {
-    font-size: 18px;
-    font-weight: 500;
-    color: #242424;
-    padding: 1rem;
-}
-
-
-
 .comeBack {
     display: flex;
     justify-content: center;
