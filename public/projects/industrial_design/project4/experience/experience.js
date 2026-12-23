@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { buildKitchen } from './scene.js?v=1';
+import { studio } from './studio.js?v=2';
+import { buildKitchen } from './scene.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),
@@ -8,27 +8,22 @@ const canvas = $('room'),
   prompt = $('interact'),
   hint = $('focus-title'),
   description = $('focus-description');
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setClearColor(0xe5e3dc);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.94;
+renderer.toneMappingExposure = 0.91;
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(58, 1, 0.025, 32);
+  camera = new T.PerspectiveCamera(40, 1, 0.025, 32);
 camera.rotation.order = 'YXZ';
-const environment = new RoomEnvironment();
-const pmrem = new T.PMREMGenerator(renderer),
-  env = pmrem.fromScene(environment, 0.03);
-scene.environment = env.texture;
-scene.environmentIntensity = 0.48;
-environment.dispose();
-pmrem.dispose();
+camera.filmGauge = 36;
 const kitchen = await buildKitchen();
 scene.add(kitchen.world);
+const view = studio(renderer, scene, camera, kitchen);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
-  eye = 1.57;
+  eye = 1.67;
 const keys = new Set(),
   ray = new T.Raycaster(),
   pointer = new T.Vector2();
@@ -37,15 +32,20 @@ const cursor = $('cursor'),
   thumb = $('thumb');
 const features = Object.fromEntries(kitchen.targets.map((f) => [f.id, f]));
 const stations = {
-  work: { position: V(1.04, eye, 1.99), look: V(1.04, 0.86, 0.56), name: 'Prep side', drawer: 'drawer-F1' },
+  work: {
+    position: V(1.04, eye, 3.65),
+    look: V(1.04, 0.943, 0.25),
+    name: 'Prep side',
+    drawer: 'drawer-F1',
+  },
   storage: {
-    position: V(1.04, eye, -2.15),
-    look: V(1.04, 0.86, -0.56),
+    position: V(1.04, eye, -3.65),
+    look: V(1.04, 0.943, -0.36),
     name: 'Grocery side',
     drawer: 'drawer-B1',
   },
-  wash: { position: V(-0.3, eye, 1.31), look: V(-0.39, 1.0, 0.05), name: 'Cleaning area' },
-  dining: { position: V(-2.56, eye, -1.75), look: V(-1.01, 0.91, -0.34), name: 'Dining counter' },
+  wash: { position: V(0.91, eye, 1.39), look: V(-0.31, 0.983, 0.04), name: 'Cleaning area' },
+  dining: { position: V(-4.12, eye, -3.2), look: V(-1.05, 0.73, -0.32), name: 'Dining counter' },
 };
 let yaw,
   pitch,
@@ -89,10 +89,15 @@ function entrance() {
   keys.clear();
   moveX = moveY = 0;
   kitchen.reset();
-  const vertical = innerWidth < innerHeight;
-  camera.position.set(vertical ? -4.05 : -2.68, eye, vertical ? 3.87 : 3.16);
-  yaw = vertical ? -0.753 : -0.697;
-  pitch = vertical ? -0.155 : -0.204;
+  frameEntry();
+}
+function frameEntry() {
+  const portrait = T.MathUtils.clamp((1 - camera.aspect) / 0.54, 0, 1);
+  const wide = T.MathUtils.clamp((camera.aspect - 1.8) / 0.44, 0, 1);
+  camera.position.set(-5.26 - portrait * 2.83 - wide * 1.64, eye, 4.6 - portrait * 1.85 + wide * 0.42);
+  const aim = V(-0.455 - portrait * 0.165, 0.595 + portrait * 0.164, -0.055).sub(camera.position);
+  yaw = -Math.atan2(aim.x, -aim.z);
+  pitch = Math.atan2(aim.y, Math.hypot(aim.x, aim.z));
   shadowDirty = true;
 }
 $('fullscreen').onclick = async () => {
@@ -109,7 +114,7 @@ $('reset').onclick = () => {
   say('Back at the entrance.');
 };
 function inside(x, z) {
-  if (x < -5 || x > 4.32 || z < -4 || z > 4) return true;
+  if (x < -9.2 || x > 4.32 || z < -5.1 || z > 5.1) return true;
   return kitchen.volumes.some(
     (b) => x > b.minX - 0.22 && x < b.maxX + 0.22 && z > b.minZ - 0.22 && z < b.maxZ + 0.22,
   );
@@ -179,7 +184,7 @@ document.querySelectorAll('[data-station]').forEach((b) => (b.onclick = () => go
 function atPointer(x = innerWidth / 2, y = innerHeight / 2) {
   pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(pointer, camera);
-  ray.far = 2.74;
+  ray.far = 9.8;
   const first = ray.intersectObject(kitchen.world, true).find(({ object }) => {
     for (let node = object; node; node = node.parent) if (!node.visible) return false;
     return !object.material?.transparent || object.userData.hit;
@@ -214,7 +219,7 @@ function present(title, copy, button, fn) {
   $('focus-card').dataset.active = String(!!fn);
 }
 function showFocus() {
-  focus = atPointer();
+  focus = manual ? atPointer() : undefined;
   cursor.dataset.active = String(!!focus);
   if (route.length)
     return present('Walking to the ' + station.name.toLowerCase(), 'Drag the view to stop here.', '');
@@ -324,8 +329,8 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 7) clearRoute();
-  yaw -= (e.clientX - drag.x) * 0.0044;
-  pitch -= (e.clientY - drag.y) * 0.0033;
+  yaw -= ((e.clientX - drag.x) * 1.34) / Math.max(innerWidth, innerHeight);
+  pitch -= ((e.clientY - drag.y) * 1.34) / Math.max(innerWidth, innerHeight);
   pitch = T.MathUtils.clamp(pitch, -1.1, 0.65);
   drag.x = e.clientX;
   drag.y = e.clientY;
@@ -336,6 +341,7 @@ canvas.addEventListener('pointerup', (e) => {
     const feature = atPointer(e.clientX, e.clientY);
     if (route.length) clearRoute();
     else {
+      if (feature && !manual) clearRoute();
       help(false);
       interact(feature);
     }
@@ -383,9 +389,11 @@ function fit() {
   const dpr = Math.min(devicePixelRatio, Math.sqrt(2100000 / (w * h)), 1.6);
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
+  // 50 mm on a 36 mm film gate, including portrait and full-screen changes.
   camera.aspect = w / h;
-  camera.fov = w < h ? 73 : 56;
-  camera.updateProjectionMatrix();
+  camera.setFocalLength(50);
+  view.resize();
+  if (!manual) frameEntry();
   dirty = true;
 }
 addEventListener('resize', fit);
@@ -409,7 +417,7 @@ function render(now) {
   if (route.length) {
     const goal = route[0],
       delta = goal.clone().sub(camera.position);
-    const travel = 1.58 * dt;
+    const travel = 1.84 * dt;
     if (reduced || delta.length() <= travel) {
       camera.position.copy(route.shift());
       if (!route.length) {
@@ -442,7 +450,7 @@ function render(now) {
   kitchen.update(dt, t);
   kitchen.world.updateMatrixWorld();
   showFocus();
-  renderer.render(scene, camera);
+  view.render();
 }
 render(performance.now());
 canvas.dataset.ready = 'true';
