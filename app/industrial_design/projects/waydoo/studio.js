@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { rearFoil } from './rearFoil';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
@@ -66,8 +67,10 @@ function finish(mesh,model) {
       mat.color.set(0xa4a6aa);mat.metalness=.84;mat.roughness=.32;
       if(mat.isMeshPhysicalMaterial){mat.clearcoat=.22;mat.clearcoatRoughness=.35;}
     } else if(id===423 || id===430) {
-      mat.color.set(0xaa1005);mat.emissive.set(0xff1906);mat.emissiveIntensity=4;
-    } else if(id!==476){
+      mat.color.set(0x700b04);mat.emissive.set(0xff1906);
+    } else if(id===469 || id===476){
+      mat.color.set(0x93a2b3);mat.emissive.set(0xc0e5ff);
+    } else {
       mat.color.set([267,274].includes(id)?0x292929:0x181a1d);
       mat.roughness=id===124?.8:([267,274].includes(id)?.57:.4);
       mat.metalness=.12;
@@ -191,15 +194,6 @@ export async function mount(host,files,model,signal,onError) {
   }
   const type=isMotor?'motor':model==='craft'||model==='remote'?model:'board';
   if(type==='board')renderer.toneMappingExposure=.87;
-  // Use lights just outside the red lens so the beam reaches the deck,
-  // not only the pixels on the lamp itself.
-  if(model==='craft') {
-    for(const x of [-.075,.075]){
-      const spill=new T.PointLight(0xff1809,.085*scale*scale,.93*scale,2);
-      spill.position.set(x,.591,-1.02);
-      asset.add(spill);
-    }
-  }
   if(ink)ink.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const moves=[],meshes=[],contact={value:1};
   // The original assembly stays upright. Change elevation with the camera,
@@ -234,11 +228,12 @@ export async function mount(host,files,model,signal,onError) {
     }
     meshes.push(mesh);
   });
+  const foil=type==='craft'?rearFoil(asset,scale):null;
   const orbit=new OrbitControls(camera,canvas);
   orbit.enablePan=false;orbit.enableZoom=false;orbit.enableDamping=!matchMedia("(prefers-reduced-motion: reduce)").matches;orbit.dampingFactor=.28;
   orbit.rotateSpeed=.51;orbit.mouseButtons.RIGHT=T.MOUSE.ROTATE;
   orbit.minDistance=1.5;orbit.maxDistance=Infinity;
-  const view=new T.Vector3(...(isMotor?[.52,.25,-1]:type==='craft'?[1,.42,.68]:model==='remote'?[-1,1,.52]:[-1,.59,-.69])).normalize();
+  const view=new T.Vector3(...(isMotor?[.52,.25,-1]:type==='craft'?[1,.39,-.56]:model==='remote'?[-1,1,.52]:[-1,.59,-.69])).normalize();
   camera.position.copy(view).multiplyScalar(8);
   const noMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let last=0,raf=0,amount=0,target=0,zoom=1,zoomTarget=1,zoomTime=0,baseDistance=8,spreadDistance=8;
@@ -265,7 +260,14 @@ export async function mount(host,files,model,signal,onError) {
   };
   // A fixed sphere for each configuration keeps the distance constant through
   // a full turn. Never recompute the zoom from the silhouette during a drag.
-  const radius=radiusAt(0),spreadRadius=moves.length?radiusAt(1):radius;
+  let radius=radiusAt(0);
+  if(foil){
+    // Frame both ends of the lift with one camera distance, even mid-orbit.
+    foil.pose(1);
+    radius=Math.max(radius,radiusAt(0));
+    foil.pose(0);
+  }
+  const spreadRadius=moves.length?radiusAt(1):radius;
   meshes.length=0;
   function tilt(t) {
     if(liftCamera){
@@ -296,6 +298,7 @@ export async function mount(host,files,model,signal,onError) {
       camera.position.setLength(distance());
       invalidate();
     }
+    if(foil?.advance(noMotion))invalidate();
     if(orbit.update())invalidate();
     renderer.render(scene,camera);
   }
@@ -340,7 +343,7 @@ export async function mount(host,files,model,signal,onError) {
     camera.position.setFromSpherical(s.makeSafe());invalidate();
   },{signal});
   signal.addEventListener('abort',()=>{
-    observer.disconnect();cancelAnimationFrame(raf);orbit.dispose();release();
+    observer.disconnect();cancelAnimationFrame(raf);orbit.dispose();foil?.dispose();release();
     environment.dispose();renderer.dispose();canvas.remove();
   },{once:true});
   cancelAnimationFrame(raf);tick();
@@ -355,7 +358,8 @@ export async function mount(host,files,model,signal,onError) {
       }else liftCamera=false;
       last=performance.now();target=on?1:0;invalidate();
     },
+    moveFoil(raise,complete){foil?.move(raise,complete);invalidate()},
     zoom:magnify,
-    reset(){liftCamera=false;last=performance.now();target=0;zoom=zoomTarget=1;camera.position.copy(view).multiplyScalar(distance());orbit.update();invalidate()},
+    reset(){foil?.reset();liftCamera=false;last=performance.now();target=0;zoom=zoomTarget=1;camera.position.copy(view).multiplyScalar(distance());orbit.update();invalidate()},
   };
 }

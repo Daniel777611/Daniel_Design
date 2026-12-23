@@ -141,8 +141,8 @@ export const products = [
   {
     slug:'watercraft', title:'Hydrofoil watercraft', family:'Ride concept',index:'Concept',
     models:[['craft','Watercraft']],concept:true,
-    brief:'A seated electric hydrofoil concept with a retractable rear foil. The rider can steer, monitor speed and adjust the foil from the handlebars.',
-    feature:'A seated riding position',
+    brief:'A seated electric hydrofoil concept with a retractable rear foil. Raise the foil to bring it closer to the hull for transport.',
+    feature:'Riding and transport',
     plates:[{
       photo:'craft-deck',alt:'Cockpit seen from directly above',title:'Rider contact points', vertical:true,
       notes:[

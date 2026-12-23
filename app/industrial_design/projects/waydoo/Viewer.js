@@ -8,11 +8,18 @@ export default function Viewer({item}){
   const host=useRef(null),engine=useRef(null);
   const [model,set]=useState(item.models[0][0]);
   const [phase,stage]=useState('loading'), [expanded,expand]=useState(false);
+  const [foil,setFoil]=useState('down');
+  const raised=foil==='up', moving=foil==='raising'||foil==='lowering';
+  function toggleFoil(){
+    if(moving || !engine.current)return;
+    setFoil(raised?'lowering':'raising');
+    engine.current.moveFoil(!raised,()=>setFoil(raised?'down':'up'));
+  }
   const [spread,explode]=useState(false), [attempt,retry]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
     const signal=controller.signal;
-    stage('loading'); explode(false);
+    stage('loading'); explode(false); setFoil('down');
     import('./studio').then(async ({mount})=>{
       if(signal.aborted) return;
       const session=await mount(host.current, files, model, signal, ()=>stage('error'));
@@ -45,17 +52,26 @@ export default function Viewer({item}){
       </button>
     </div>
     <div className={s.frame}>
-      {!ready && <img className={s.poster} fetchPriority="high" src={files+'hero-'+model+'.webp'} alt={item.title}/>}
+      {!ready && <img className={s.poster} fetchPriority="high" src={files+'hero-'+model+'.webp'+(model==='craft'?'?v=lift':'')} alt={item.title}/>}
       <div className={s.viewport} ref={host} style={{opacity:ready?1:0}} aria-label={item.title+' interactive 3D view'} />
     </div>
     <div className={s.controls}>
       {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly view':'Drag to rotate'}<span className={s.wheelHint}>· Scroll to zoom</span></span>
-      {model!=='craft' && <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
+      {model==='craft' ? <button type="button" className={s.lift} disabled={moving}
+          aria-live="polite" aria-busy={moving} onClick={toggleFoil}>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <path d={raised||foil==='lowering'?'M4 3h12M10 6v11M5 12l5 5 5-5':'M4 17h12M10 14V3M5 8l5-5 5 5'}/>
+        </svg>
+        {moving?(foil==='raising'?'Raising…':'Lowering…'):raised?'Lower rear foil':'Raise rear foil'}
+      </button> : <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
       <div className={s.tools}>
         <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>
         <button type="button" aria-label="Zoom in" onClick={()=>engine.current?.zoom(1/1.17)}>+</button>
-        <button type="button" onClick={()=>{engine.current?.reset();explode(false)}}>Reset</button>
-      </div></>:phase==='loading'?<span className={s.loading} role="status">Loading 3D</span>:<button type="button" onClick={()=>retry(n=>n+1)}>3D unavailable · Retry</button>}
+        <button type="button" onClick={()=>{engine.current?.reset();explode(false);setFoil('down')}}>Reset</button>
+      </div></>:phase==='loading'?<span className={s.loading} role="status">Loading 3D</span>:<>
+        {model==='craft' && <a href="#rear-foil" onClick={()=>expand(false)}>Watch foil lift ↓</a>}
+        <button type="button" onClick={()=>retry(n=>n+1)}>3D unavailable · Retry</button>
+      </>}
     </div>
   </div>
 }
