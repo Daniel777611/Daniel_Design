@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { products, base, files } from './collection';
 import s from './marine.module.css';
 import Viewer from './Viewer';
+import SeaRide from './SeaRide';
 import FoilMotion from './FoilMotion';
 import { WaydooBrand } from '../../../components/ProjectCovers';
 
@@ -69,6 +70,10 @@ function Details({product}){
           <figcaption><span>{counter(i)}</span><div><strong>{title}</strong><p>{caption}</p></div></figcaption>
         </figure>)}
     </div>}
+    {(product.family==='Flyer EVO' && product.slug!=='remote' || product.slug==='watercraft') &&
+      <SeaRide key={product.slug} model={product.models[0][0]}
+        name={product.slug==='watercraft' ? product.title : 'Flyer EVO '+product.title+' · '+product.index}
+        letter={product.slug==='watercraft'?'H':String.fromCharCode(65+product.plates.length)}/>}
   </section>
 }
 
@@ -87,6 +92,7 @@ export default function Showroom({ index }) {
         <p>{item.brief}</p>
         <div className={s.actions}>
           {item.slug==='watercraft' && <a className={s.ride} href={files+'ride/index.html?mode=ride'}>Start ride ↗</a>}
+          {item.family==='Flyer EVO' && item.slug!=='remote' && <a className={s.ride} href="#ride">Try the ride ↓</a>}
           <a href="#details">Design details <span aria-hidden="true">↓</span></a>
           {item.storeUrl && <a className={s.store} href={item.storeUrl} target="_blank" rel="noopener noreferrer">
             View on Waydoo <span aria-hidden="true">↗</span>

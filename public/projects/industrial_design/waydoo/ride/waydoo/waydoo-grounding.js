@@ -20,7 +20,7 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const damp = (current, target, rate, dt) => target + (current - target) * Math.exp(-rate * dt);
 const smoothstep = value => value * value * (3 - 2 * value);
 
-export function createShoreRecovery() {
+export function createShoreRecovery(board) {
   const state = {phase: 'water', speed: 0, yOffset: 0, pitch: 0, roll: 0, resetRequested: false};
   let samples;
   let impact;
@@ -64,9 +64,9 @@ export function createShoreRecovery() {
       }
     }
 
-    sampleProbes(hullContactPoints);
-    sampleProbes(frontFoil);
-    sampleProbes(rearFoil, clamp(foil, 0, 1) * rearFoilTravel);
+    sampleProbes(board?.hull ?? hullContactPoints);
+    sampleProbes(board?.struts ?? frontFoil);
+    if(!board) sampleProbes(rearFoil, clamp(foil, 0, 1) * rearFoilTravel);
     if (depth === contactTolerance) return state;
 
     function groundAt(x, z) {

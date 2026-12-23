@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {loadBoard, createSurfer} from './board.js?v=surf2';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { OrbitControls } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/OrbitControls.js';
 import { createOcean, sampleOcean } from './ocean.js?v=wake-plume';
@@ -12,7 +13,7 @@ import { createWakeMist } from './wake-mist.js?v=wake-plume';
 import { createWakeSheets } from './wake-sheet.js?v=wake-plume';
 import { createWaydooTraffic } from './waydoo-ride-traffic.js';
 import { loadRideShore } from './waydoo-ride-shore.js?v=coastal-daylight';
-import { createShoreRecovery, hullContactPoints } from './waydoo-grounding.js?v=ride-height';
+import { createShoreRecovery, hullContactPoints } from './waydoo-grounding.js?v=surf1';
 
 const $ = id => document.getElementById(id);
 const viewport = $('viewport');
@@ -31,16 +32,16 @@ const foilTravel = $('foil-travel');
 const modelUrl = new URL('../assets/waydoo/waydoo.glb', import.meta.url);
 const originalRiderUrl = new URL('../assets/waydoo/waydoo-rider.glb', import.meta.url);
 const authoredWaterline = .167052;
-const rideLaunch = {x: 50, z: 22, heading: -.75};
+const rideLaunch = {x: 24, z: 15, heading: -.75};
 const riderLayer = 1;
 const rideDaylight = {
-  sunDirection: [-.807, .423, .411], sunColorLinear: [1, .96, .88], intensityLux: 13700,
-  skyLightIntensity: 1.04, radiance: 810,
-  zenithColorLinear: [.22, .38, .54], horizonColorLinear: [.64, .72, .77],
-  twilightColorLinear: [.76, .81, .84], cloudColorLinear: [.83, .88, .91],
+  sunDirection: [-.73, .56, .39], sunColorLinear: [1, .91, .76], intensityLux: 23500,
+  skyLightIntensity: 1.28, radiance: 1120,
+  zenithColorLinear: [.041, .26, .6], horizonColorLinear: [.24, .5, .85],
+  twilightColorLinear: [.82, .96, 1.1], cloudColorLinear: [1.25, 1.39, 1.53],
 };
 const rideWater = {
-  albedo: [.056, .145, .176], extinctionPerCm: [.00525, .00106, .00055],
+  albedo: [.02, .202, .228], extinctionPerCm: [.00525, .00106, .00055],
   seabedDepthMetres: 42, ior: 1.333, roughness: .135, motion: 1.12,
 };
 
@@ -51,6 +52,23 @@ const keysByCode = new Map([
 const studioColor = new THREE.Color(0x182132);
 const { clamp, damp, smoothstep } = THREE.MathUtils;
 const viewOptions = new URLSearchParams(location.search);
+
+const boardKey=viewOptions.get('board');
+const surfing=['master','coral','pro','max'].includes(boardKey);
+const embedded=viewOptions.get('embed')==='1';
+if (embedded || surfing) {
+  document.querySelector('.view-controls').hidden=true;
+  document.querySelector('.project-switcher').hidden=embedded;
+  document.body.dataset.session='ride';
+}
+if (surfing) {
+  document.body.dataset.board=boardKey;
+  const path={master:'master-plus',coral:'master-plus-sunset',max:'max-plus',pro:'pro-plus-lite'};
+  document.querySelector('.project-switcher a').href='/industrial_design/projects/waydoo/'+path[boardKey];
+  document.title='Waydoo · Flyer EVO';
+  speedOutput.classList.remove('screen-reader');
+  speedOutput.setAttribute('aria-label','Speed in km/h');
+}
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
@@ -64,15 +82,16 @@ async function start() {
   orbitCamera.layers.enable(riderLayer);
   let camera = orbitCamera;
   const loader = new GLTFLoader();
-  const [{ scene: model }, renderPackage] = await Promise.all([
-    loader.loadAsync(modelUrl.href),
+  const [product, renderPackage] = await Promise.all([
+    surfing ? loadBoard(loader,boardKey) : loader.loadAsync(modelUrl.href),
     loadWaydooLook(renderer),
   ]);
-  const geometry = applyWaydooMaterials(model, renderPackage);
-  const lamps = createWaydooLights(model);
+  const {scene:model}=product;
+  const geometry = surfing ? product.geometry : applyWaydooMaterials(model, renderPackage);
+  const lamps = surfing ? null : createWaydooLights(model);
   const rearFoil = model.getObjectByName('RearFoil');
   const travel = rearFoil?.userData.retractTravelMeters;
-  if (!rearFoil || !Number.isFinite(travel) || travel <= 0) throw new Error('The authored rear hydrofoil assembly is missing.');
+  if (!surfing && (!rearFoil || !Number.isFinite(travel) || travel <= 0)) throw new Error('The authored rear hydrofoil assembly is missing.');
 
   const craft = new THREE.Group();
   craft.add(model);
@@ -80,7 +99,7 @@ async function start() {
   scene.add(craft);
   const bounds = new THREE.Box3().setFromObject(model);
   const waterline = model.userData.waterlineY ?? authoredWaterline;
-  const foilRestY = rearFoil.position.y;
+  const foilRestY = rearFoil?.position.y;
   const productDusk = renderPackage.studio.dusk;
   const baseURL = renderPackage.studio.baseURL;
   const ocean = createOcean(renderer, {water: renderPackage.water, rideWater, dusk: productDusk, rideDusk: rideDaylight});
@@ -95,7 +114,7 @@ async function start() {
   const studioFov = THREE.MathUtils.radToDeg(2 * Math.atan(view.filmbackHeightMm / (2 * view.focalLengthMm)));
   scene.add(ocean.sky, studio.floor, studio.lights);
   const sun = new THREE.DirectionalLight();
-  const coastHaze = new THREE.FogExp2(0xafbdc5, .0039);
+  const coastHaze = new THREE.FogExp2(0xa9c8dc, .00335);
   scene.add(sun);
   const sprayProbe = {height: 0, slopeX: 0, slopeZ: 0};
   const heightAt = (x, z) => ocean.surfaceHeight(x, z, time, sprayProbe);
@@ -107,12 +126,16 @@ async function start() {
   transients.add(sheets.mesh, spray.mesh, mist.mesh, glare.mesh);
   let terrain;
   let terrainLoading;
-  const grounding = createShoreRecovery();
+  const bottom = surfing ? [[-.2,-.11,0],[.2,-.11,0],[0,-.115,-.56],[0,-.115,.55]] : hullContactPoints;
+  const keel = boardKey==='max'?-.5:-.42;
+  const grounding = createShoreRecovery(surfing ? {hull:bottom, struts:[
+    [0,-.97,keel],[-.39,-.97,keel+.17],[.39,-.97,keel+.17],[0,-1.03,keel-.38]
+  ]} : undefined);
   const shoreHeight = (x, z) => terrain?.shoreHeight(x, z) ?? null;
-  const display = createWaydooDisplay({host: $('ride-instrument'), onFoil: toggleFoil, shoreHeight});
-  model.add(display.mesh);
+  const display = surfing ? null : createWaydooDisplay({host: $('ride-instrument'), onFoil: toggleFoil, shoreHeight});
+  if(display) model.add(display.mesh);
   const traffic = createWaydooTraffic({
-    model,
+    model: surfing ? null : model,
     sampleWater: (x, z, seconds, result) => sampleOcean(x, z, seconds, result, ocean.waveScale),
     isNavigable: (x, z) => (shoreHeight(x, z) ?? -10) < -.6,
   });
@@ -121,6 +144,7 @@ async function start() {
 
   const orbit = new OrbitControls(orbitCamera, renderer.domElement);
   orbit.enablePan = false;
+  orbit.enableZoom = !embedded;
   orbit.enableDamping = true;
   orbit.dampingFactor = .15;
   orbit.rotateSpeed = .65;
@@ -149,9 +173,17 @@ async function start() {
   let time = 0;
   let previewTimeLeft = viewOptions.get('mode') === 'ride' && viewOptions.get('demo') === 'wake' ? 6 : 0;
   let frame = 0;
+  let paused=false;
   let previousFrame;
   let rider;
   let riderMotion;
+  let acceleration=0;
+  if(surfing){
+    riderMotion=createSurfer(product.remote,boardKey);
+    rider=riderMotion.rider;
+    craft.add(rider);
+    viewport.dataset.rider='surfer';
+  }
   let riderLoading;
   let reflectionDirty = true;
   let reflectionTime = -Infinity;
@@ -179,7 +211,7 @@ async function start() {
   }
 
   function invalidate() {
-    if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!paused && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function setWater(enabled) {
@@ -193,6 +225,7 @@ async function start() {
     scene.background = studioColor;
     const light = ride ? rideDaylight : productDusk;
     scene.environment = ride ? ocean.environment.texture : ocean.productEnvironment.texture;
+    renderer.toneMappingExposure=ride?1.22:1.06;
     scene.environmentIntensity = light.skyLightIntensity;
     scene.fog = ride ? coastHaze : null;
     studio.lights.visible = !ride;
@@ -233,6 +266,13 @@ async function start() {
   }
 
   function updateHelmCamera() {
+    if(surfing){
+      helmCamera.position.copy(riderMotion.eye).applyQuaternion(craft.quaternion).add(craft.position);
+      helmTarget.copy(forward).applyAxisAngle(up,.23*turnRate+.09).multiplyScalar(5).add(helmCamera.position);
+      helmTarget.y-=2.15;
+      helmCamera.lookAt(helmTarget);
+      return;
+    }
     const rise = smoothstep(speed, 1, 10.7);
     helmCamera.position.set(0, 1.44 + .15 * rise, -.31 + .105 * rise)
       .applyQuaternion(craft.quaternion).add(craft.position);
@@ -301,8 +341,8 @@ async function start() {
     traffic.reset();
     traffic.update({enabled: true, time, position: craft.position, heading});
     forward.set(Math.sin(heading), 0, Math.cos(heading));
-    orbitCamera.position.copy(forward).applyAxisAngle(up, .22).multiplyScalar(-6.05).add(craft.position);
-    orbitCamera.position.y = 2.72;
+    orbitCamera.position.copy(forward).applyAxisAngle(up, surfing ? -.61 : .22).multiplyScalar(surfing ? -3.9 : -6.05).add(craft.position);
+    orbitCamera.position.y = surfing ? 1.87 : 2.72;
     if (requestedView === 'helm') {
       orbitCamera.position.set(.94, 1.68, -.56).applyAxisAngle(up, heading).add(craft.position);
     }
@@ -322,7 +362,7 @@ async function start() {
     rideButton.setAttribute('aria-pressed', String(ride));
     $('ride-panel').hidden = !ride;
     $('foil-panel').hidden = ride;
-    display.mesh.visible = ride;
+    if(display) display.mesh.visible = ride;
     orbit.minDistance = ride ? .88 : 1.8;
     clearDrive();
     speed = bank = turnRate = 0;
@@ -347,7 +387,7 @@ async function start() {
           terrain.scene.visible = ride;
           scene.add(terrain.scene);
           ocean.setShore(terrain);
-          display.terrainChanged();
+          display?.terrainChanged();
           viewport.dataset.shoreReady = 'true';
           invalidate();
         }).catch(error => {
@@ -375,21 +415,26 @@ async function start() {
     const accelerating = previewing || pressed('throttle');
     const braking = pressed('brake');
     const steer = Number(pressed('left')) - Number(pressed('right'));
-    const maxSpeed = 16.5 - 8 * foil;
-    const thrust = braking ? -8.5 : accelerating ? 4.9 : 0;
+    const maxSpeed = surfing ? 11.5 : 16.5 - 8 * foil;
+    const previousSpeed=speed;
+    const thrust = braking ? (surfing ? -5 : -8.5) : accelerating ? (surfing ? 3.95 : 4.9) : 0;
     speed = clamp(speed + (thrust - speed * (accelerating ? .25 : .33)) * dt, 0, maxSpeed);
     battery = Math.max(0, battery - dt * (.008 + .094 * (speed / 16.5) ** 1.5));
-    turnRate = steer * smoothstep(speed, 0, 10) * (.48 + .28 * foil);
+    acceleration=(speed-previousSpeed)/Math.max(dt,.001);
+    turnRate = surfing
+      ? damp(turnRate,steer*smoothstep(speed,.2,5.6)*(.78-.021*speed),5.2,dt)
+      : steer * smoothstep(speed, 0, 10) * (.48 + .28 * foil);
     heading += turnRate * dt;
     forward.set(Math.sin(heading), 0, Math.cos(heading));
     craft.position.addScaledVector(forward, speed * dt);
-    bank = damp(bank, -steer * .21 * smoothstep(speed, 0, 10), 5, dt);
+    bank = surfing ? damp(bank,-.62*Math.atan2(speed*turnRate,9.81),7,dt)
+      : damp(bank, -steer * .21 * smoothstep(speed, 0, 10), 5, dt);
     const output = String(Math.round(speed * 3.6));
     if (speedOutput.value !== output) speedOutput.value = output;
   }
 
   function updateFoil(dt) {
-    if (foil === foilTarget) return;
+    if (surfing || foil === foilTarget) return;
     foil = foilTarget === 1 ? Math.min(1, foil + dt / 1.85) : Math.max(0, foil - dt / 1.85);
     const eased = foil * foil * (3 - 2 * foil);
     rearFoil.position.y = foilRestY + travel * eased;
@@ -402,7 +447,7 @@ async function start() {
 
   function measureRideHeight() {
     let clearance = Infinity;
-    for (const point of hullContactPoints) {
+    for (const point of bottom) {
       hullPoint.fromArray(point).applyQuaternion(craft.quaternion).add(craft.position);
       const surfaceY = ocean.surfaceHeight(hullPoint.x, hullPoint.z, time, hullWave);
       clearance = Math.min(clearance, hullPoint.y - surfaceY);
@@ -426,7 +471,7 @@ async function start() {
     updateFoil(dt);
     if (ride) {
       sampleOcean(craft.position.x, craft.position.z, time, wave, ocean.waveScale);
-      const lift = .61 * smoothstep(speed, 4.4, 11.3) * (1 - foil);
+      const lift = surfing ? .46*smoothstep(speed,3.2,8.3) : .61 * smoothstep(speed, 4.4, 11.3) * (1 - foil);
       craft.position.y = damp(craft.position.y, wave.height - waterline + lift, 7, dt);
       const lateralSlope = wave.slopeX * Math.cos(heading) - wave.slopeZ * Math.sin(heading);
       const longSlope = wave.slopeX * Math.sin(heading) + wave.slopeZ * Math.cos(heading);
@@ -446,12 +491,13 @@ async function start() {
         if (recovery.phase === 'grounded') groundedSeconds += dt;
         if (recovery.resetRequested || groundedSeconds > 2.1) resetRide();
       }
-      riderMotion?.update({lean: bank * .35, speed});
+      riderMotion?.update({lean:bank*.35,speed,dt,turnRate,bank,accel:acceleration,time,pitch:craft.rotation.x});
+      if(surfing) product.telemetry(speed,craft.rotation.z,battery);
       const wakeMovement = recovery.phase === 'water' || recovery.phase === 'capsizing';
-      const hullContact = 1 - smoothstep(lift, .06, .43);
+      const hullContact = surfing ? .55*(1-smoothstep(lift,.02,.34)) : 1-smoothstep(lift,.06,.43);
       ocean.setWake(time, craft.position, wakeMovement ? speed : 0, heading, hullContact);
       const rideHeight = grounding.state.phase === 'water' ? measureRideHeight() : 0;
-      display.update(time, {position: craft.position, speed, heading, battery, rideHeight,
+      display?.update(time, {position: craft.position, speed, heading, battery, rideHeight,
         foilProgress: foilTravel.value, foilRaised: foilTarget === 1});
       traffic.update({enabled: true, time, position: craft.position, heading});
       const waterContact = {position: craft.position, speed, heading, turnRate, waterY: wave.height,
@@ -464,14 +510,17 @@ async function start() {
       followShift.y += .73;
       orbitCamera.position.add(followShift);
       orbit.target.add(followShift);
+      if (surfing) orbitCamera.position.sub(orbit.target).applyAxisAngle(up,turnRate*dt).add(orbit.target);
       if (camera === helmCamera) updateHelmCamera();
     }
     orbit.update();
     ocean.update(time, camera, craft.position);
     scene.updateMatrixWorld();
-    const lightSources = lamps.getWaterSources();
-    ocean.setLampSources(lightSources);
-    glare.update(lightSources);
+    if(lamps){
+      const lightSources = lamps.getWaterSources();
+      ocean.setLampSources(lightSources);
+      glare.update(lightSources);
+    }
     if (water && (ride ? time - reflectionTime > .070 : reflectionDirty)) {
       studio.reflect(scene, camera, ocean);
       reflectionDirty = false;
@@ -490,6 +539,12 @@ async function start() {
   });
   window.addEventListener('keyup', event => directions.delete(keysByCode.get(event.code)));
   window.addEventListener('blur', clearDrive);
+  if(embedded) window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='waydoo-visibility')return;
+    paused=!e.data.visible;
+    if(paused){clearDrive();cancelAnimationFrame(frame);frame=0;previousFrame=undefined}
+    else invalidate();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearDrive();
@@ -535,7 +590,7 @@ async function start() {
     if (event.button === 0) pointerDown.set(event.clientX, event.clientY);
   });
   renderer.domElement.addEventListener('pointerup', event => {
-    if (!ride || event.button !== 0 || pointerDown.distanceTo(tapPoint.set(event.clientX, event.clientY)) > 6) return;
+    if (!display || !ride || event.button !== 0 || pointerDown.distanceTo(tapPoint.set(event.clientX, event.clientY)) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     tapPoint.set((event.clientX - rect.left) * 2 / rect.width - 1, 1 - (event.clientY - rect.top) * 2 / rect.height);
     displayRay.layers.mask = camera.layers.mask;
@@ -555,7 +610,7 @@ async function start() {
   viewport.dataset.surfaceAssignments = String(geometry.surfaceAssignmentCount);
   viewport.dataset.sourceTriangles = String(geometry.triangleCount);
   new ResizeObserver(size).observe(viewport);
-  setMode(viewOptions.get('mode') === 'ride');
+  setMode(surfing || embedded || viewOptions.get('mode') === 'ride');
   prepareRider();
 }
 
