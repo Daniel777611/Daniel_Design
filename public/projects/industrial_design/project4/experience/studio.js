@@ -22,7 +22,10 @@ function roomReflections(island) {
     if (o.isMesh && o.material.isMeshStandardMaterial) finishes.add(o.material);
   });
   for (const m of finishes) {
-    m.onBeforeCompile = (shader) => {
+    const finish = m.onBeforeCompile,
+      programKey = m.customProgramCacheKey();
+    m.onBeforeCompile = (shader, renderer) => {
+      finish.call(m, shader, renderer);
       const outgoing = T.ShaderChunk.envmap_physical_pars_fragment.replace(
         'reflectVec = inverseTransformDirection( reflectVec, viewMatrix );',
         `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
@@ -37,20 +40,20 @@ function roomReflections(island) {
         '#include <envmap_physical_pars_fragment>',
         outgoing,
       );
-      if (m.metalness > 0.25) {
+      if (m.metalness > 0.25 && programKey !== 'bowl') {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
        vec3 localP = cameraPosition + (vec4(-vViewPosition,0.)*viewMatrix).xyz;
        // Ground bounce falls off at the toe kick and under the marble overhang.
        float bounce = .72 + .28*smoothstep(.0,.70,localP.y);
-       bounce *= 1.-.24*exp(-26.*abs(.875-localP.y))*step(localP.y,.876);
+       bounce *= 1.-.24*exp(-26.*abs(.875-localP.y))*(1.-smoothstep(.84,.898,localP.y));
        outgoingLight *= bounce;
        #include <opaque_fragment>`,
         );
       }
     };
-    m.customProgramCacheKey = () => (m.metalness > 0.25 ? 'alloy' : 'polish');
+    m.customProgramCacheKey = () => programKey + (m.metalness > 0.25 ? 'alloy' : 'polish');
   }
 }
 

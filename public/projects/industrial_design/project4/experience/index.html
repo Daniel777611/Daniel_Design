@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>FridgeIsland · Step inside</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="experience.css?v=3" />
+    <link rel="stylesheet" href="experience.css?v=4" />
     <script type="importmap">
       { "imports": { "three": "/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js" } }
     </script>
@@ -92,6 +92,13 @@
       </div>
     </aside>
     <div id="notice" class="glass" role="status" aria-live="polite"></div>
+    <button id="inspect" class="glass" hidden aria-label="Sink detail" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m16 16 5 5M7 10h6" />
+        <path class="plus" d="M10 7v6" /></svg
+      ><span>Sink detail</span>
+    </button>
     <button id="interact" class="glass" hidden>
       <span></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
     </button>
@@ -123,7 +130,7 @@
       addEventListener('keydown', (event) => {
         if (event.key === 'Escape') exit.click();
       });
-      import('./experience.js?v=3').catch((error) => {
+      import('./experience.js?v=4').catch((error) => {
         console.error(error);
         const loading = document.getElementById('loading');
         loading.hidden = false;

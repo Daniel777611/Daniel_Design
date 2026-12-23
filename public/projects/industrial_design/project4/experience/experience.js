@@ -1,7 +1,7 @@
-import { immersiveKitchen } from './vr.js?v=3';
+import { immersiveKitchen } from './vr.js?v=4';
 import * as T from 'three';
-import { studio } from './studio.js?v=3';
-import { buildKitchen } from './scene.js?v=3';
+import { studio } from './studio.js?v=4';
+import { buildKitchen } from './scene.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),
@@ -44,7 +44,7 @@ const stations = {
     name: 'Grocery side',
     drawer: 'drawer-B1',
   },
-  wash: { position: V(0.91, eye, 1.39), look: V(-0.31, 0.983, 0.04), name: 'Cleaning area' },
+  wash: { position: V(0.324, eye, 1.53), look: V(-0.384, 1.0, 0.032), name: 'Cleaning area' },
   cook: { position: V(-0.44, eye, 1.28), look: V(-0.44, 1.165, 3.819), name: 'Cooktop' },
   pantry: { position: V(-1.46, eye, -1.518), look: V(-1.37, 1.245, -5.12), name: 'Pantry' },
   dining: { position: V(-4.12, eye, -3.2), look: V(-1.05, 0.73, -0.32), name: 'Dining counter' },
@@ -78,7 +78,39 @@ function help(visible) {
   $('instructions').hidden = !visible;
   $('help').setAttribute('aria-expanded', String(visible));
 }
+const inspect = $('inspect');
+let closeUp = false;
+function frameSink() {
+  // Keep a 50 mm lens. Step closer to the bowl and lean the gaze down.
+  const wide = T.MathUtils.clamp(camera.aspect - 1.8, 0, 0.95);
+  const portrait = T.MathUtils.clamp((1 - camera.aspect) * 1.8, 0, 1);
+  const landscape = innerHeight <= 490 && camera.aspect > 1.42 ? 1 : 0;
+  if (closeUp) {
+    stations.wash.position.set(-0.729 + portrait * 0.157, eye, 0.869 + 0.31 * wide - 0.085 * portrait);
+    stations.wash.look.set(-0.456, 0.804 + 0.028 * portrait, 0.122);
+  } else {
+    stations.wash.position.set(
+      0.324 - 0.39 * portrait,
+      eye,
+      1.53 + 0.76 * wide - 0.4 * portrait + 0.1 * landscape,
+    );
+    stations.wash.look.set(-0.402, 1 + 0.042 * landscape, 0.032);
+  }
+  const label = closeUp ? 'Full sink' : 'Sink detail';
+  inspect.querySelector('span').textContent = label;
+  inspect.setAttribute('aria-label', label);
+  inspect.setAttribute('aria-pressed', String(closeUp));
+}
+inspect.onclick = () => {
+  if (station !== stations.wash || route.length) return;
+  closeUp = !closeUp;
+  frameSink();
+  route = [station.position];
+  dirty = true;
+};
 function clearRoute() {
+  inspect.hidden = true;
+  closeUp = false;
   route = [];
   station = null;
   manual = true;
@@ -181,6 +213,7 @@ function go(key) {
   keys.clear();
   moveX = moveY = 0;
   station = stations[key];
+  if (station === stations.wash) frameSink();
   if (features.pantry.state()) features.pantry.operate();
   // Stow the shared drawer before walking around the same island.
   for (const f of kitchen.targets)
@@ -241,6 +274,8 @@ function sendToPrep() {
   say('The same drawer slides through to the prep side.');
 }
 function showFocus() {
+  const hideDetails = station !== stations.wash || !!route.length || !!vr?.active;
+  if (inspect.hidden !== hideDetails) inspect.hidden = hideDetails;
   focus = manual && !route.length && !vr?.active ? atPointer() : undefined;
   cursor.dataset.active = String(!!focus);
   if (route.length)
@@ -378,7 +413,12 @@ canvas.addEventListener('pointerup', (e) => {
     const feature = atPointer(e.clientX, e.clientY);
     if (route.length) clearRoute();
     else {
-      if (feature && (!manual || (station && !route.length))) clearRoute();
+      if (
+        feature &&
+        (!manual || (station && !route.length)) &&
+        !(station === stations.wash && feature === features.tap)
+      )
+        clearRoute();
       help(false);
       interact(feature);
     }
@@ -432,6 +472,13 @@ function fit() {
   camera.setFocalLength(50);
   view.resize();
   if (!manual) frameEntry();
+  else if (station === stations.wash) {
+    frameSink();
+    if (!route.length) {
+      camera.position.copy(station.position);
+      lookAtStation(1);
+    }
+  }
   dirty = true;
 }
 addEventListener('resize', fit);

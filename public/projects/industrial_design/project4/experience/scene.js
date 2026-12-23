@@ -1,4 +1,5 @@
-import { furnish, porcelainMaps } from './interior.js?v=3';
+import { islandFinishes, roomFinishes } from './finishes.js?v=4';
+import { furnish, porcelainMaps } from './interior.js?v=4';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
 import * as T from 'three';
@@ -136,6 +137,154 @@ function stoneUV(m) {
   }
   m.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
 }
+// Small turned details at the actual CAD drain and faucet centres.
+// Radii and heights in this profile are millimetres.
+function plumbing({ Drain, Tap, Basin }, trim, dark) {
+  const chrome = material(0xdde6f0, 0.195, 0.76, { envMapIntensity: 1.55 });
+  const flange = material(0xbecada, 0.29, 0.57, { envMapIntensity: 1.42 });
+  const rubber = material(0x1c1e22, 0.49, 0.12);
+  const turn = (parent, finish, pos, profile) => {
+    const points = profile.map(([r, y]) => new T.Vector2(0.001 * r, 0.001 * y));
+    return mesh(parent, new T.LatheGeometry(points, 96), finish, pos);
+  };
+  // A rolled steel edge catches the window on both sides of the strainer.
+  const waste = [-0.4572, 0.71122, 0.11635];
+  turn(Drain, rubber, waste, [
+    [37.7, -1],
+    [37.7, 0.24],
+    [36.5, 0.48],
+    [35.6, 0.36],
+    [35, 0],
+  ]);
+  turn(Drain, chrome, waste, [
+    [37, -0.4],
+    [36.9, 0.42],
+    [36.2, 0.89],
+    [35.8, 0.93],
+    [35.1, 0.88],
+    [33.1, 0.63],
+    [31.2, 0.5],
+    [30.8, 0.67],
+    [30.4, 0.59],
+    [29.8, 0.13],
+    [29.1, -1.24],
+    [28.6, -3.8],
+  ]);
+  turn(Drain, flange, waste, [
+    [35.6, 0.91],
+    [34.9, 1.04],
+    [32.5, 0.78],
+    [31, 0.64],
+  ]);
+  // Perforations are cut through the metal so the original cross stays below.
+  const plate = new T.Shape();
+  plate.absarc(0, 0, 0.0263, 0, Math.PI * 2, false);
+  for (const [count, radius] of [
+    [8, 0.0107],
+    [16, 0.02035],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = ((i + 0.5) * Math.PI * 2) / count;
+      const hole = new T.Path();
+      hole.absarc(Math.sin(a) * radius, Math.cos(a) * radius, 0.00245, 0, Math.PI * 2, true);
+      plate.holes.push(hole);
+    }
+  }
+  const basket = mesh(
+    Drain,
+    new T.ExtrudeGeometry(plate, {
+      steps: 1,
+      curveSegments: 12,
+      depth: 0.00065,
+      bevelSegments: 2,
+      bevelSize: 0.00037,
+      bevelThickness: 0.00027,
+    }),
+    flange,
+    waste,
+  );
+  basket.rotation.x = -Math.PI / 2;
+  turn(Drain, chrome, waste, [
+    [26.7, 0],
+    [26.65, 1],
+    [26.2, 1.22],
+    [25.2, 1.12],
+    [25, 0.58],
+  ]);
+  turn(Drain, chrome, waste, [
+    [6, 0],
+    [5.9, 1.23],
+    [4.3, 2.41],
+    [3, 2.6],
+    [0.01, 2.6],
+  ]);
+  box(Drain, dark, 0.006, 0.00042, 0.00084, -0.4572, 0.71372, 0.11635, 0.00019);
+  const base = [-0.45722, 0.91438, -0.24526];
+  turn(Tap, rubber, base, [
+    [69.55, -1],
+    [69.6, 0.88],
+    [69.21, 1.41],
+    [68.5, 1.49],
+  ]);
+  turn(Tap, trim, base, [
+    [69.15, 1.32],
+    [69.51, 1.72],
+    [69.67, 2.16],
+    [69.67, 3.72],
+    [69.28, 4.27],
+    [68.2, 4.32],
+  ]);
+  turn(Tap, chrome, base, [
+    [46, 76.7],
+    [46.3, 77.15],
+    [46.3, 78.1],
+    [45.72, 78.46],
+    [45.5, 78.46],
+  ]);
+  const tip = [-0.4572, 1.2207, -0.008];
+  turn(Tap, chrome, tip, [
+    [8.1, 0.8],
+    [8.1, -1.9],
+    [9.8, -2.05],
+    [10.45, -1.85],
+    [10.8, -1.5],
+    [10.8, 1.8],
+    [11.1, 2.8],
+    [11.1, 16.5],
+  ]);
+  mesh(Tap, new T.CylinderGeometry(0.0083, 0.0083, 0.002, 40), dark, [-0.4572, 1.21953, -0.008]);
+  for (const x of [-0.81283, -0.10161]) {
+    box(Basin, rubber, 0.0014, 0.0018, 0.48, x, 0.91376, 0.116, 0.00065);
+  }
+  box(Basin, rubber, 0.711, 0.0019, 0.0014, -0.4572, 0.91371, -0.12494, 0.00065);
+  box(Basin, chrome, 0.704, 0.0013, 0.0013, -0.4572, 0.9116, 0.3576, 0.00056);
+}
+// Fine glints at the edges of the stream come from the room reflection
+// and Fresnel response rather than an opaque blue cylinder.
+function flowingWater() {
+  const water = material(0xe0f1f9, 0.068, 0.24, {
+    transparent: true,
+    opacity: 0.49,
+    depthWrite: false,
+    envMapIntensity: 2.3,
+  });
+  water.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+     float f=1.-abs(dot(normalize(vViewPosition),normal));
+     float glancing=pow(saturate(f),2.);
+     vec3 ray=reflect(-normalize(vViewPosition),normal);
+     float shine=pow(saturate(1.-abs(ray.x+.72)),13.)+pow(saturate(1.-abs(ray.x-.43)),22.);
+     outgoingLight=outgoingLight*.41 + vec3(.84,.94,1.)*(.066+.47*glancing+.69*shine);
+     diffuseColor.a=clamp(.31+glancing*.47+shine*.47,0.,.96);
+     #include <opaque_fragment>
+   `,
+    );
+  };
+  water.customProgramCacheKey = () => 'water';
+  return water;
+}
 export async function buildKitchen() {
   const targets = [],
     actuators = [],
@@ -161,7 +310,7 @@ export async function buildKitchen() {
   walnut.colorSpace = garden.colorSpace = T.SRGBColorSpace;
   walnut.wrapS = walnut.wrapT = T.RepeatWrapping;
   walnut.anisotropy = 8;
-  const marble = material(0xfffcf6, 0.29, 0.02, { ...stone, normalScale: new T.Vector2(0.12, 0.12) });
+  const marble = material(0xfffeff, 0.415, 0.02, { ...stone, normalScale: new T.Vector2(0.27, 0.27) });
   const front = material(0x656974, 0.235, 0.51),
     trim = material(0xc7cdd5, 0.22, 0.91),
     dark = material(0x181e24, 0.39, 0.43);
@@ -173,8 +322,8 @@ export async function buildKitchen() {
     trim,
     dark,
     graphite: material(0x41444a, 0.196, 0.51),
-    steel: material(0xa4acb7, 0.205, 0.84),
-    porcelain: material(0xf7f7f5, 0.18, 0.04),
+    steel: material(0xc0c4c8, 0.315, 0.83),
+    porcelain: material(0xfafaf9, 0.19, 0.09),
     glass: material(0x14212a, 0.083, 0.05, {
       transparent: true,
       opacity: 0.76,
@@ -183,7 +332,10 @@ export async function buildKitchen() {
     }),
     lining: material(0xeae7df, 0.34, 0.13),
   };
-  const parts = {};
+  const parts = {},
+    flowTime = { value: -1 },
+    flowAmount = { value: 0 },
+    finishMesh = islandFinishes(flowTime, flowAmount);
   cad.updateMatrixWorld(true);
   for (const part of [...cad.children]) {
     const [section, finish] = part.name.split('_');
@@ -194,9 +346,11 @@ export async function buildKitchen() {
       m.castShadow = finish !== 'glass';
       m.receiveShadow = true;
       if (finish === 'marble') stoneUV(m);
+      finishMesh(m, section, finish, m.material);
     });
     slot.add(part);
   }
+  plumbing(parts, trim, dark);
   function pivot(part, x, y, z) {
     const hinge = group(island, part + ' hinge', x, y, z);
     hinge.add(parts[part]);
@@ -316,48 +470,51 @@ export async function buildKitchen() {
     });
   }
   // Keep the jet anchored at the CAD spout and taper it as it accelerates.
-  const water = material(0xb8d5dd, 0.062, 0.28, { transparent: true, opacity: 0.52, depthWrite: false });
-  const jet = new T.CylinderGeometry(0.0082, 0.0051, 0.512, 16, 40, 1, true);
+  const water = flowingWater();
+  const jet = new T.CylinderGeometry(0.0076, 0.0046, 0.512, 28, 84, 1, true);
   const stream = mesh(island, jet, water, [-0.457, 0.963, -0.008]);
   stream.castShadow = false;
   stream.visible = false;
   const rest = jet.attributes.position.clone();
   const spray = group(island, 'Splash', -0.457, 0.713, -0.008);
-  for (let i = 0; i < 28; i++) ball(spray, water, 0, 0, 0, 0.0017 + (i % 3) * 0.0007);
-  const pool = ball(spray, water, 0, 0, 0, 0.069, 0.003, 0.061);
-  const ripples = [0, 1, 2].map(() => {
-    const ripple = mesh(spray, new T.TorusGeometry(0.036, 0.0012, 5, 32), water);
-    ripple.rotation.x = -Math.PI / 2;
-    return ripple;
-  });
+  for (let i = 0; i < 28; i++) ball(spray, water, 0, 0, 0, 0.00078 + (i % 4) * 0.00054);
+  let openedAt = null,
+    closedAt = null;
   function runTap(time) {
+    if (stream.visible) {
+      openedAt ??= time;
+      closedAt = null;
+      flowAmount.value = 1;
+    } else if (openedAt !== null) {
+      closedAt ??= time;
+      flowAmount.value = 1 - T.MathUtils.smoothstep(time - closedAt, 0, 1.25);
+      if (!flowAmount.value) openedAt = null;
+    }
+    flowTime.value = openedAt === null ? -1 : time - openedAt;
     spray.visible = stream.visible;
     if (!spray.visible) return;
     const pos = jet.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const q = (0.256 - rest.getY(i)) / 0.512;
       const phase = 93 * q - 32 * time;
-      const scale = 1 + 0.063 * Math.sin(phase) + 0.094 * q * Math.cos(phase * 2.53);
-      pos.setX(i, rest.getX(i) * scale + 0.00072 * q * Math.sin(phase * 0.64));
-      pos.setZ(i, rest.getZ(i) * scale + 0.00079 * q * Math.cos(phase * 0.66));
+      const scale = 1 + 0.032 * Math.sin(phase) + 0.077 * q * Math.cos(phase * 2.53);
+      const phi = Math.atan2(rest.getZ(i), rest.getX(i));
+      const radius =
+        scale + 0.023 * Math.sin(6 * phi + phase * 0.17) + q * 0.092 * Math.cos(9 * phi - phase * 0.28);
+      pos.setX(i, rest.getX(i) * radius + 0.00041 * q * Math.sin(phase * 0.64));
+      pos.setZ(i, rest.getZ(i) * radius + 0.00057 * q * Math.cos(phase * 0.66));
     }
     pos.needsUpdate = true;
     jet.computeVertexNormals();
     for (let i = 0; i < 28; i++) {
       const a = (time * (3.5 + (i % 3)) + i * 0.237) % 1,
-        range = 0.042 + 0.006 * (i % 6);
+        range = 0.037 + 0.009 * (i % 6);
       spray.children[i].position.set(
         Math.cos(i * 2.4) * a * range,
-        Math.sin(a * Math.PI) * (0.017 + 0.006 * (i % 4)),
+        4 * a * (1 - a) * (0.014 + 0.005 * (i % 4)),
         Math.sin(i * 2.4) * a * range,
       );
     }
-    pool.scale.y = 0.003 + 0.001 * Math.sin(time * 37);
-    ripples.forEach((r, i) => {
-      const t = (time * 1.35 + i / 3) % 1;
-      r.scale.set(2 * t + 0.2, 1.74 * t + 0.2, 1 - t);
-      r.position.y = 0.001 + (1 - t) * 0.003;
-    });
   }
   target(
     parts.Tap,
@@ -405,7 +562,7 @@ export async function buildKitchen() {
     cloth = material(0xbac4c2, 0.89);
   box(supplies, palette.lining, 0.695, 0.018, 0.505, -0.456, 0.107, 0.051);
   box(supplies, palette.lining, 0.672, 0.082, 0.012, -0.456, 0.154, 0.277);
-  rod(supplies, trim, [-0.457, 0.711, 0.115], [-0.457, 0.428, 0.115], 0.031);
+  rod(supplies, trim, [-0.457, 0.688, 0.115], [-0.457, 0.428, 0.115], 0.031);
   rod(supplies, trim, [-0.457, 0.428, 0.115], [-0.457, 0.428, -0.204], 0.031);
   for (let j = 0; j < 3; j++) {
     const x = -0.721 + j * 0.126,
@@ -618,6 +775,7 @@ export async function buildKitchen() {
       }
     }
   }
+  roomFinishes(world, walnut, stone);
   const ambient = new T.HemisphereLight(0xf8f8ff, 0xc9bfb6, 0.81);
   world.add(ambient);
   const sun = new T.DirectionalLight(0xfff4e5, 3.45);
@@ -667,7 +825,7 @@ export async function buildKitchen() {
       return actuators.some((a) => a.goal !== a.value);
     },
     get animating() {
-      return stove.lit || stream.visible || this.movingParts;
+      return stove.lit || stream.visible || flowAmount.value > 0 || this.movingParts;
     },
     get stocked() {
       return stocked;
@@ -680,6 +838,8 @@ export async function buildKitchen() {
       stove.reset();
       actuators.forEach((a) => (a.goal = 0));
       stream.visible = false;
+      openedAt = closedAt = null;
+      flowAmount.value = 0;
       prepared = false;
       stocked = false;
     },

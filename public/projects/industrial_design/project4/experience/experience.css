@@ -1,7 +1,7 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-  color: white;
+  color: #161616;
   --edge: clamp(16px, 2vw, 32px);
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
@@ -18,7 +18,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #262626;
+  background: #f3f3f3;
 }
 button {
   font: inherit;
@@ -63,34 +63,34 @@ svg {
 #room.dragging {
   cursor: grabbing;
 }
-/* A neutral smoked lens with a light rim, internal caustic and a moving glint. */
+/* Only white light on the glass. Lift shadows and soften the image behind
+   it so the same ink reads over the dark island and the sunlit terrace. */
 .glass,
 #thumb,
 nav button[aria-pressed='true'],
 kbd {
-  --lens: rgb(21 21 21 / 0.53);
-  --edge-light: rgb(255 255 255 / 0.53);
+  --lens: rgb(255 255 255 / 0.065);
+  --frost: blur(24px) saturate(0) contrast(0.49) brightness(1.42);
   background:
-    radial-gradient(ellipse at var(--shine, 28%) -15%, #fff4, transparent 57%),
-    linear-gradient(155deg, #ffffff15 5%, transparent 42%, #0000000c 69%, #ffffff25), var(--lens);
-  border: 1px solid #ffffff65;
-  border-top-color: #ffffffab;
-  border-bottom-color: #ffffff53;
+    radial-gradient(ellipse at var(--shine, 25%) -18%, #ffffff29, transparent 62%),
+    linear-gradient(160deg, #ffffff0d, transparent 50%, #ffffff0a), var(--lens);
+  border: 1px solid #ffffff70;
+  border-top-color: #ffffffbc;
+  border-bottom-color: #ffffff52;
   border-radius: 99px;
   box-shadow:
-    inset 0 1px 1px var(--edge-light),
-    inset 1px 0 1px #fff2,
-    inset -1px -1px 1px #ffffff48,
-    inset 0 -3px 6px #ffffff13,
-    0 2px 4px #0001,
-    0 7px 24px #0002;
-  -webkit-backdrop-filter: blur(22px) saturate(0.16) brightness(1.06);
-  backdrop-filter: blur(22px) saturate(0.16) brightness(1.06);
-  color: #fff;
-  text-shadow: 0 1px 2px #0005;
+    inset 0 1px 1px #ffffff69,
+    inset 1px 0 1px #ffffff38,
+    inset -1px -1px 1px #ffffff3d,
+    0 1px 3px #00000008,
+    0 5px 18px #0000000a;
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  color: #121212;
+  text-shadow: 0 1px 2px #ffffff3d;
   font-size: 13px;
   line-height: 1.35;
-  font-weight: 500;
+  font-weight: 550;
   letter-spacing: -0.01em;
 }
 button.glass {
@@ -101,7 +101,7 @@ button.glass {
     background-color 0.2s;
 }
 button.glass:hover {
-  --lens: rgb(17 17 17 / 0.66);
+  --lens: rgb(255 255 255 / 0.2);
 }
 button.glass:active,
 nav button:active {
@@ -150,17 +150,18 @@ nav button svg {
   height: 17px;
 }
 nav button[aria-pressed='false']:hover {
-  background: #ffffff21;
+  background: #ffffff32;
 }
 nav button[aria-pressed='true'],
 #thumb,
 #help[aria-expanded='true'] {
-  --lens: #ffffffe0;
+  --lens: rgb(255 255 255 / 0.3);
+  --frost: blur(8px) saturate(0) brightness(1.08);
   color: #171717;
   text-shadow: none;
   box-shadow:
     inset 0 1px 3px white,
-    0 2px 8px #0003;
+    0 1px 6px #00000011;
 }
 #interact {
   position: absolute;
@@ -188,7 +189,8 @@ nav button[aria-pressed='true'],
   padding: 20px 22px 22px;
   border-radius: 26px;
   line-height: 1.55;
-  --lens: #161616a6;
+  --lens: rgb(255 255 255 / 0.14);
+  --frost: blur(32px) saturate(0) contrast(0.36) brightness(1.41);
 }
 #instructions p {
   font-size: 18px;
@@ -242,7 +244,7 @@ kbd {
   width: 11px;
   height: 11px;
   border: 1px solid #fffc;
-  background: #18181845;
+  background: #ffffff27;
   box-shadow: 0 0 0 3px #ffffff4d;
   backdrop-filter: blur(3px) saturate(0);
 }
@@ -257,7 +259,7 @@ kbd {
   width: 92px;
   height: 92px;
   touch-action: none;
-  --lens: rgb(22 22 22 / 0.3);
+  --lens: rgb(255 255 255 / 0.06);
 }
 #thumb {
   position: absolute;
@@ -339,7 +341,7 @@ kbd {
     left: 54%;
   }
 }
-@media (max-height: 490px) and (min-width: 690px) {
+@media (max-height: 490px) and (min-width: 610px) {
   :root {
     --edge: 10px;
     --size: 38px;
@@ -382,7 +384,7 @@ kbd {
 }
 @supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
   .glass {
-    --lens: #222d;
+    --lens: rgb(255 255 255 / 0.73);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -417,9 +419,30 @@ kbd {
     padding-inline: 8px;
   }
 }
-@media (max-height: 490px) and (min-width: 690px) and (max-width: 785px) {
+@media (max-height: 490px) and (min-width: 610px) and (max-width: 785px) {
   nav button {
     padding-inline: 6px;
     font-size: 12px;
+  }
+}
+
+#inspect {
+  position: absolute;
+  bottom: var(--bottom);
+  right: calc(max(var(--edge), env(safe-area-inset-right)) + var(--size) + 10px);
+  gap: 8px;
+}
+#inspect[aria-pressed='true'] .plus {
+  display: none;
+}
+@media (max-width: 680px) {
+  #inspect {
+    bottom: calc(var(--bottom) + var(--size) + 10px);
+    right: max(var(--edge), env(safe-area-inset-right));
+    padding-inline: 0;
+    width: var(--size);
+  }
+  #inspect span {
+    display: none;
   }
 }

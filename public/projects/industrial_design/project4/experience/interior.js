@@ -41,6 +41,18 @@ export function porcelainMaps() {
   color.fillRect(0, 0, 1024, 1024);
   height.fillStyle = '#eeeeee';
   height.fillRect(0, 0, 1024, 1024);
+  // A restrained tooth to the glaze, independent of the grout relief.
+  const glaze = color.getImageData(0, 0, 1024, 1024),
+    relief = height.getImageData(0, 0, 1024, 1024);
+  let seed = 902;
+  for (let i = 0; i < glaze.data.length; i += 4) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const grit = (seed >>> 24) / 255 - 0.5;
+    for (let channel = 0; channel < 3; channel++) glaze.data[i + channel] += grit * 6;
+    relief.data[i] += grit * 14;
+  }
+  color.putImageData(glaze, 0, 0);
+  height.putImageData(relief, 0, 0);
   for (const [c, col] of [
     [color, '#bdb9b1'],
     [height, '#484848'],

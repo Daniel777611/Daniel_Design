@@ -35,6 +35,28 @@ export function immersiveKitchen({
     targetPose = null,
     lastLabel = '',
     session;
+  // WebXR has no CSS backdrop. Sample the view behind the controls into
+  // one tiny, shared texture when they move. No per-eye blur or readback.
+  const frost = new T.WebGLRenderTarget(64, 20, { depthBuffer: true });
+  const lens = new T.PerspectiveCamera(18, 64 / 20, 0.03, 36);
+  let refresh = false;
+  function captureBackdrop() {
+    eyes.getWorldPosition(lens.position);
+    panels.getWorldQuaternion(lens.quaternion);
+    const old = renderer.getRenderTarget();
+    const wasEnabled = xr.enabled;
+    try {
+      rig.visible = false;
+      xr.enabled = false;
+      renderer.setRenderTarget(frost);
+      renderer.render(scene, lens);
+    } finally {
+      renderer.setRenderTarget(old);
+      xr.enabled = wasEnabled;
+      rig.visible = true;
+    }
+    refresh = false;
+  }
   function glassButton(x, y, width, label, select) {
     const c = document.createElement('canvas');
     c.width = Math.round(width * 1200);
@@ -44,8 +66,37 @@ export function immersiveKitchen({
     tex.colorSpace = T.SRGBColorSpace;
     const face = new T.Mesh(
       new T.PlaneGeometry(width, 0.108),
-      new T.MeshBasicMaterial({
-        map: tex,
+      new T.ShaderMaterial({
+        uniforms: {
+          ink: { value: tex },
+          backdrop: { value: frost.texture },
+          bounds: { value: new T.Vector3(x, y, width) },
+        },
+        vertexShader: `
+          varying vec2 surface;
+          void main(){
+            surface=uv;
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D ink;
+          uniform sampler2D backdrop;
+          uniform vec3 bounds;
+          varying vec2 surface;
+          void main(){
+            vec4 label=texture2D(ink,surface);
+            if(label.a<.01) discard;
+            vec2 at=.5+(bounds.xy+(surface-.5)*vec2(bounds.z,.108))/vec2(1.47,.458);
+            vec2 dx=vec2(.032,0.), dy=vec2(0.,.096);
+            vec3 light=(4.*texture2D(backdrop,at).rgb+texture2D(backdrop,at+dx).rgb+
+              texture2D(backdrop,at-dx).rgb+texture2D(backdrop,at+dy).rgb+texture2D(backdrop,at-dy).rgb)*.125;
+            float value=dot(light,vec3(.21,.72,.07));
+            vec3 color=vec3(.135+.75*value/(.54+value));
+            gl_FragColor=vec4(mix(color,label.rgb,label.a),smoothstep(.01,.074,label.a));
+            #include <colorspace_fragment>
+          }
+        `,
         transparent: true,
         toneMapped: false,
         depthWrite: false,
@@ -62,16 +113,16 @@ export function immersiveKitchen({
       ctx.beginPath();
       ctx.roundRect(4, 4, W - 8, H - 8, H / 2);
       const tint = ctx.createLinearGradient(0, 0, 0, H);
-      tint.addColorStop(0, lit ? '#fff' : '#888888ec');
-      tint.addColorStop(0.38, lit ? '#ffffffed' : '#252525dd');
-      tint.addColorStop(1, lit ? '#d4d4d4ee' : '#393939cf');
+      tint.addColorStop(0, lit ? '#ffffff9a' : '#ffffff52');
+      tint.addColorStop(0.38, lit ? '#ffffff66' : '#ffffff17');
+      tint.addColorStop(1, lit ? '#ffffff60' : '#ffffff1e');
       ctx.fillStyle = tint;
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#ffffffbb';
       ctx.stroke();
-      ctx.fillStyle = lit ? '#181818' : '#fff';
-      ctx.font = '500 41px Arial';
+      ctx.fillStyle = '#131313';
+      ctx.font = '600 41px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(text, W / 2, H / 2, W - 25);
@@ -131,6 +182,7 @@ export function immersiveKitchen({
       .clone()
       .add(new T.Vector3(0, -0.675, -1.28).applyAxisAngle(new T.Vector3(0, 1, 0), yaw));
     panels.position.copy(rig.worldToLocal(center));
+    refresh = true;
     panels.rotation.set(-0.44, yaw - rig.rotation.y, 0, 'YXZ');
     rig.updateMatrixWorld(true);
   }
@@ -194,6 +246,7 @@ export function immersiveKitchen({
         endPoint.position.y = 0.008;
       }
     }
+    if (refresh) captureBackdrop();
     renderer.render(scene, eyes);
   }
   function leave() {

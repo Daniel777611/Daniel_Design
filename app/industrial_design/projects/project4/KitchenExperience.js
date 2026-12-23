@@ -52,7 +52,7 @@ export default function KitchenExperience() {
         aria-label="Enter kitchen"
         aria-haspopup="dialog"
       >
-        <Image src={source + '/preview.webp?v=3'} alt="" width={1920} height={1080} unoptimized />
+        <Image src={source + '/preview.webp?v=4'} alt="" width={1920} height={1080} unoptimized />
         <span className={styles.copy}>
           <span className={styles.eyebrow}>FRIDGEISLAND &nbsp; / &nbsp; 3D WALKTHROUGH</span>
           <span className={styles.title}>Step into the kitchen</span>
@@ -73,7 +73,7 @@ export default function KitchenExperience() {
         >
           <iframe
             ref={frame}
-            src={source + '/index.html?v=3'}
+            src={source + '/index.html?v=4'}
             allow="xr-spatial-tracking; fullscreen"
             title="Explore FridgeIsland in first person"
             allowFullScreen
