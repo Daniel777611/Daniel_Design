@@ -1,0 +1,28 @@
+.project-switcher {
+  position: absolute;
+  z-index: 3;
+  top: max(22px, env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #dce3e9;
+  border-radius: 5px;
+  background: #fffefb;
+  transform: translateX(-50%);
+}
+
+.project-switcher a {
+  display: grid;
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 3px;
+  align-items: center;
+  color: #4e5d66;
+  font: 500 11px "Segoe UI", "Microsoft YaHei", sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.project-switcher a:hover { background: #eef3f5; }
+.project-switcher a[aria-current="page"] { background: #24323f; color: #fff; }

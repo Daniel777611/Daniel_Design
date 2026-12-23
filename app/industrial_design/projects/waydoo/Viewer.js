@@ -1,0 +1,54 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { files } from './collection';
+import s from './marine.module.css';
+
+export default function Viewer({item}){
+  const host=useRef(null),engine=useRef(null);
+  const [model,set]=useState(item.models[0][0]);
+  const [phase,stage]=useState('loading'), [expanded,expand]=useState(false);
+  const [spread,explode]=useState(false), [attempt,retry]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const signal=controller.signal;
+    stage('loading'); explode(false);
+    import('./studio').then(async ({mount})=>{
+      if(signal.aborted) return;
+      const session=await mount(host.current, files, model, signal, ()=>stage('error'));
+      if(!signal.aborted){engine.current=session;stage('ready')}
+    }).catch(e=>{ if(!signal.aborted){console.warn('Model unavailable',e);stage('error')} });
+    return ()=>{controller.abort();engine.current=null};
+  },[model,attempt]);
+  useEffect(()=>{
+    if(!expanded)return;
+    const prev=document.body.style.overflow;document.body.style.overflow='hidden';
+    const close=e=>{if(e.key==='Escape')expand(false)};
+    window.addEventListener('keydown',close);
+    return ()=>{document.body.style.overflow=prev;window.removeEventListener('keydown',close)};
+  },[expanded]);
+  const ready=phase==='ready';
+  return <div className={s.viewer+' '+(expanded?s.expanded:'')} data-status={phase} data-model={model}>
+    <div className={s.toolbar}>
+      {item.models.length>1 && <div className={s.switcher}>{item.models.map(([key,label])=>
+        <button type="button" key={key} aria-pressed={model===key} onClick={()=>set(key)}>
+          {['coral','master'].includes(key) && <span className={s[key]}/>}{label}
+        </button>)}</div>}
+      <button type="button" className={s.expand} onClick={()=>expand(!expanded)} aria-label={expanded?'Close full view':'Expand model'}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={expanded?'M5 5L19 19M5 19L19 5':'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15'}/></svg>
+      </button>
+    </div>
+    <div className={s.frame}>
+      {!ready && <img className={s.poster} src={files+model+'.webp'} alt={item.title}/>}
+      <div className={s.viewport} ref={host} style={{opacity:ready?1:0}} aria-label={item.title+' interactive 3D view'} />
+    </div>
+    <div className={s.controls}>
+      {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly study':'Drag to rotate'}</span>
+      <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>
+      <div className={s.tools}>
+        <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>
+        <button type="button" aria-label="Zoom in" onClick={()=>engine.current?.zoom(1/1.17)}>+</button>
+        <button type="button" onClick={()=>{engine.current?.reset();explode(false)}}>Reset</button>
+      </div></>:phase==='loading'?<span className={s.loading} role="status">Loading 3D</span>:<button type="button" onClick={()=>retry(n=>n+1)}>3D unavailable · Retry</button>}
+    </div>
+  </div>
+}

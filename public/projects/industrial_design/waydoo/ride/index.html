@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ededed">
+  <meta name="description" content="Explore the original Waydoo hydrofoil, take it out on the water, and operate the rear foil.">
+  <title>Waydoo · Hydrofoil</title>
+  <link rel="icon" href="../coral.webp" type="image/svg+xml">
+  <link rel="stylesheet" href="experience-nav.css">
+  <link rel="stylesheet" href="waydoo/waydoo.css?v=ride-perspective">
+  <script type="importmap">{"imports":{"three":"/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js"}}</script>
+  <script type="module" src="waydoo/waydoo.js?v=wake-plume"></script>
+</head>
+<body>
+  <main id="viewport" aria-label="Waydoo hydrofoil 3D experience"></main>
+  <nav class="project-switcher"><a href="/industrial_design/projects/waydoo/watercraft">← Waydoo</a></nav>
+  <div class="view-toolbar">
+    <div class="controls view-controls" role="group" aria-label="View and water">
+      <button id="product-mode" type="button" aria-pressed="true" disabled>Product</button>
+      <button id="ride-mode" type="button" aria-pressed="false" disabled>Ride</button>
+      <button id="water-toggle" type="button" aria-pressed="true" disabled>Water</button>
+    </div>
+    <div id="ride-perspective" class="controls" role="group" aria-label="Ride camera" hidden>
+      <button id="ride-chase" type="button" aria-pressed="true">Third person</button>
+      <button id="ride-helm" type="button" aria-pressed="false">First person</button>
+    </div>
+  </div>
+  <span class="ride-tip">W A S D &nbsp; / &nbsp; Arrow keys to ride &nbsp; · &nbsp; Drag to look around</span>
+  <div id="loading" class="loading" role="status">Loading Waydoo</div>
+  <section id="ride-panel" class="ride-panel" aria-label="Waydoo navigation display" hidden>
+    <div id="ride-instrument" class="ride-instrument"></div>
+    <output id="speed" class="screen-reader" aria-label="Speed">0</output>
+    <div class="drive-buttons" aria-label="Ride controls" role="group">
+      <button type="button" data-drive="left" aria-label="Turn left">←</button>
+      <button type="button" data-drive="brake" aria-label="Brake">↓</button>
+      <button type="button" data-drive="throttle" aria-label="Throttle">↑</button>
+      <button type="button" data-drive="right" aria-label="Turn right">→</button>
+    </div>
+    <output id="ride-notice" role="status"></output>
+  </section>
+  <section id="foil-panel" class="controls foil-panel" aria-label="Rear foil" hidden>
+    <div class="foil-info"><span>Rear foil</span><output id="foil-state" aria-label="Rear foil position">Lowered</output></div>
+    <button id="foil-toggle" type="button" aria-pressed="false">Raise</button>
+    <progress id="foil-travel" max="1" value="0" aria-label="Rear foil travel"></progress>
+  </section>
+  <noscript>Enable JavaScript to view the Waydoo hydrofoil.</noscript>
+</body>
+</html>

@@ -16,11 +16,21 @@ export default function HomePage() {
                  </Link>
                 <nav>
                     <ul className={styles.navList}>
+                        <li><Link href="/industrial_design/projects/waydoo">Waydoo</Link></li>
                         <li><Link href="/industrial_design/#project-gallery">Projects</Link></li>
                         <li><Link href="/Contact">Contact</Link></li>
                     </ul>
                 </nav>
             </header>
+
+            <Link className={styles.marine} href="/industrial_design/projects/waydoo">
+                <span>
+                    <small>Marine collection</small>
+                    <strong>Waydoo</strong>
+                    <span>Explore in 3D ↗</span>
+                </span>
+                <img src="/projects/industrial_design/waydoo/coral.webp" alt="Flyer EVO hydrofoil with orange gradient graphics" />
+            </Link>
 
             {/* BestProject Section */}
             <section id="Best-project" className={styles.bestProjectSection}>
