@@ -324,3 +324,9 @@
  .marine{padding:28px 5vw;margin-top:16px}
 }
 @media(max-width:480px){.marine{flex-direction:column-reverse;align-items:flex-start;gap:16px}.marine img{width:84%;margin:auto}}
+.marine em {font-style:normal;display:block;color:#d5d7db;font-size:clamp(13px,1.2vw,18px);margin:-6px 0 25px}
+.bestProjectContainer {position:relative;max-width:1200px}
+.production {position:absolute;inset:0 0 auto;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:clamp(12px,3vw,36px);border-radius:8px 8px 0 0;background:linear-gradient(#000a,transparent);color:white;pointer-events:none}
+.production strong{font-size:clamp(13px,1.8vw,22px);letter-spacing:-.02em}
+.production span{font-size:clamp(11px,1.25vw,16px)}
+@media(max-width:520px){.production{flex-direction:column;align-items:flex-start}}

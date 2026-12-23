@@ -1,79 +1,160 @@
 export const base = '/industrial_design/projects/waydoo';
 export const files = '/projects/industrial_design/waydoo/';
+
+// Each pin is attached to a point on the uncropped render. The final value places
+// its text independently, so the leader can clear the adjacent feature.
+function deck(photo,handle,plate,pack,pad) {
+  return {
+    photo, alt:'Overhead view of the textured deck, battery pack and recessed carry grips',
+    title:'Deck layout',
+    notes:[
+      [handle,6,'Recessed carry grips','Recessed grips make the board easier to carry and keep the deck clear.','left',6],
+      [pack,50,'Battery pack','The textured lid sits flush with the deck so riders can stand over the pack.','left',92],
+      [plate,50,'Metal mounting plate','The plate ahead of the front grip anchors a scooter handlebar or other accessories.','right',6],
+      [pad,75,'EVA traction pad','Raised tread helps wet feet grip the board as the rider shifts weight.','right',92]
+    ]
+  };
+}
+function section(model,volume,material,points) {
+  const [battery,hull,mast,wing]=points;
+  return {
+    photo:model+'-parts', alt:'Removable pack above the board with the mast, intact drive unit and wings below',
+    title:'Board and foil assembly',
+    notes:[
+      [...battery,'Removable battery','Lift the pack out as one unit to charge it separately from the board.','right',10],
+      [...hull,volume+' '+material+' board',material==='Kevlar'?'Kevlar reinforcement gives the compact shell impact resistance without adding bulk.':'Expanded polypropylene absorbs everyday knocks while keeping the board light for its volume.','left',33],
+      [...mast,'Mast','The mast carries the board above the water while the drive and wings stay submerged.','right',60],
+      [...wing,'Front wing','As speed builds, the broad foil generates lift and raises the board clear of the surface.','left',90]
+    ]
+  };
+}
+const variants=[['coral','Sunset','master-plus-sunset'],['master','Classic Black','master-plus']];
+const compact='A 75 L Kevlar board for riders who steer by shifting their weight. The compact deck brings the rider close to the foil, with the battery recessed underfoot.';
+const foilView='The mast carries the propulsion unit between the front wing and rear stabilizer.';
 export const products = [
   {
-    slug: 'master-plus', title: 'Master Plus', family: 'Flyer EVO', index: '75 L',
-    models: [['coral','Sunset'], ['master','Dusk']],
-    brief: 'A compact Kevlar board with two distinct finishes. The orange gradient wraps around the rails, while Dusk traces the same contours in graphite.',
-    feature: 'Color in motion',
-    photo: 'coral-base', alt: 'Orange and red graphics on the underside of the 75 L board',
-    ratio: 1900/822,
-    notes: [
-      [23,47,'Graphite base','The light wordmark sits against a dark center panel.'],
-      [80,68,'Wraparound finish','The warm gradient continues over the edge onto the deck.']
+    slug:'master-plus-sunset', title:'Master Plus', family:'Flyer EVO', index:'75 L · Sunset',
+    models:[variants[0]], variants, brief:compact,
+    feature:'A compact 75 L platform',
+    plates:[
+      section('coral','75 L','Kevlar',[[58,6],[25,33],[72,57],[60,91]]),
+      deck('coral-deck',39,89,36,63)
     ],
-    second: 'master-deck', secondAlt: 'Overhead view of the Dusk deck, with side grips and a fitted hatch',
-    caption: 'Dusk pairs a dark rail with a light traction pad. The hatch follows the deck pattern.',
+    gallery:[
+      ['coral-angle','Deck perspective','The textured surface continues across the removable pack so the rider can change stance.'],
+      ['coral','Foil perspective',foilView],
+      ['coral-rail','Side profile','The raised nose gives the rider a forward handhold when getting onto the board.'],
+      ['coral-base','Hull underside','The mast fits into a recess beneath the deck, keeping the mounting point flush with the hull.']
+    ]
   },
   {
-    slug: 'pro-plus-lite',title: 'Pro Plus / Lite',family: 'Flyer EVO',index: '90 L',
-    models: [['pro','Pro Plus']],
-    brief: 'The Pro Plus and Lite share a 90 L EPP board. A recessed battery sits flush with the textured standing area. The 3D view shows the Pro Plus configuration.',
-    feature: 'The 90 L deck', photo:'pro-deck', ratio:1.93,
-    alt:'Flyer EVO deck and side grips',
-    notes: [
-      [44,47,'Removable battery','The pack lifts out for charging without moving the whole board.'],
-      [51,13,'Side grip','Recessed handles keep the carrying points clear of the standing area.']
+    slug:'master-plus', title:'Master Plus', family:'Flyer EVO', index:'75 L · Classic Black',
+    models:[variants[1]], variants, brief:compact,
+    feature:'A compact 75 L platform',
+    plates:[
+      section('master','75 L','Kevlar',[[58,6],[25,33],[72,57],[60,91]]),
+      deck('master-deck',39,89,36,63)
     ],
-    second:'pro', secondAlt:'Blue 90 L eFoil with mast and wings',
-    caption:'The central hatch sits between the two carry handles. A change in pad texture marks the perimeter.',
+    gallery:[
+      ['master-angle','Deck perspective','A shallow step at the nose gives the forward hand a place to hold the board.'],
+      ['master','Foil perspective',foilView],
+      ['master-rail','Side profile','The narrow rail curves up at the nose to meet the front grip.'],
+      ['master-base','Hull underside','A recessed mount locates the mast beneath the rear half of the deck.']
+    ]
   },
   {
-    slug: 'max-plus',title:'Max Plus',family:'Flyer EVO',index:'130 L',
-    models: [['max','Max Plus']],
-    brief:'The largest board in this set uses a wide EPP body. The pale rails frame a generous standing area and two recessed carry handles.',
-    feature:'A wider stance',photo:'max-deck',ratio:1900/802,alt:'Top view of the white 130 L board',
-    notes:[
-      [36,50,'Battery hatch','A narrow seam separates the removable pack from the pad.'],
-      [79,31,'Traction pad','Contrasting gray zones mark the edges of the standing area.']
+    slug:'pro-plus-lite', title:'Pro Plus / Lite', family:'Flyer EVO', index:'90 L · EPP',
+    models:[['pro','Pro Plus']],
+    brief:'Pro Plus and Lite share a 90 L expanded polypropylene board. Side grips keep the deck clear when carrying the eFoil to the water. The 3D model shows the Pro Plus.',
+    feature:'A removable power system',
+    plates:[
+      section('pro','90 L','EPP',[[58,6],[25,33],[72,57],[60,91]]),
+      deck('pro-plan',38,89,37,63)
     ],
-    second:'max',secondAlt:'Assembled Max Plus seen from the front quarter',
-    caption:'The white rail follows the deck perimeter and tapers at the nose.',
+    gallery:[
+      ['pro','Deck perspective','The pad widens around the battery, leaving space to move either foot across the board.'],
+      ['pro-rail','Foil perspective',foilView],
+      ['pro-deck','Carry position','A grip on either side lets riders pick up the board from either rail.'],
+      ['pro-pack','Battery module','The pack lifts out with its top pad attached, leaving the rest of the deck in place.']
+    ]
   },
   {
-    slug: 'remote',title:'Handheld remote',family:'Flyer EVO',index:'Control',
+    slug:'max-plus',title:'Max Plus',family:'Flyer EVO',index:'130 L · EPP',
+    models:[['max','Max Plus']],
+    brief:'A wide, buoyant 130 L board gives riders more room to find their balance. The front mount accepts a scooter handlebar for additional support.',
+    feature:'From board to scooter',
+    plates:[
+      section('max','130 L','EPP',[[64,6],[32,38],[75,57],[63,90]]),
+      deck('max-deck',38,90,36,63)
+    ],
+    gallery:[
+      ['max','Full assembly','A wide front section makes room for a broad stance when getting underway.'],
+      ['max-scooter','Handlebar fitted','A handlebar secured to the front plate adds a handhold for standing and turning.'],
+      ['max-rail','Side profile',foilView],
+      ['max-angle','Standing area','The battery sits between the side grips, leaving the nose clear for accessories.']
+    ]
+  },
+  {
+    slug:'remote',title:'Handheld remote',family:'Flyer EVO',index:'Control',
     models:[['remote','Remote']],
-    brief:'One hand holds the grip and controls the throttle. The angled display faces the rider, with an orange trigger tucked underneath.',
-    feature:'In the rider’s hand',photo:'remote',ratio:1900/1271,alt:'Smoked transparent remote housing, digital readout and trigger',
-    notes:[
-      [32,20,'Display','Speed and battery status sit together beneath the clear lens.'],
-      [38,61,'Throttle','A bright trigger separates the input from the gray grip.'],
-      [82,72,'Grip','The curved handle widens where it rests against the palm.']
-    ],
+    brief:'The rider can check speed and battery level without letting go. An index finger operates the trigger while the remaining fingers hold the curved grip.',
+    feature:'One-handed control',
+    plates:[{
+      photo:'remote-parts',alt:'Remote with lens, display, grip and trigger separated',title:'Control layout',
+      notes:[
+        [33,7,'Clear lens','The cover shields the display while keeping the readout visible.','left',12],
+        [37,17,'Angled display','Speed and battery level face the rider, reducing the need to twist the wrist.','right',24],
+        [11,55,'Throttle trigger','The trigger sits under the index finger so the rider can adjust power without changing grip.','left',61],
+        [74,72,'Contoured grip','The handle curves into the palm to support the remote as the rider changes stance.','right',76]
+      ]
+    }],
+    gallery:[
+      ['remote','Rider’s view','The large speed readout sits beside the battery indicators for a quick check underway.'],
+      ['remote-profile','Side profile','The trigger is set forward of the grip to leave room for the index finger.'],
+      ['remote-side','Underside','The transition from display housing to grip creates a rest for the hand.'],
+      ['remote-grip','Face controls','The raised buttons can be located by touch while holding the remote.']
+    ]
   },
   {
     slug:'outboard',title:'Electric outboard',family:'Marine propulsion',index:'Folding',
     models:[['open','Extended'],['closed','Stowed']],
-    brief:'A folding tiller changes the profile of this electric outboard. Compare its reach on the water with its narrower silhouette in storage.',
-    feature:'From use to storage',photo:'open',ratio:1818/1600,alt:'Electric outboard with the handle extended horizontally',
-    notes:[
-      [24,3,'Tiller','The grip extends away from the shaft for steering.'],
-      [47,56,'Mount','The clamp secures the motor to the transom.'],
-      [81,91,'Drive','The propulsion unit sits at the lower end of the shaft.']
-    ],
-    second:'closed',secondAlt:'Folded outboard with the tiller alongside the shaft',
-    caption:'Folded alongside the shaft, the tiller takes up less space in transit.',
+    brief:'An electric outboard with a folding tiller. The operator can steer from inside the boat and fold the handle against the shaft for transport.',
+    feature:'A folding tiller',
+    plates:[{
+      photo:'open-parts',alt:'Outboard with its grip, shaft, transom clamp and complete lower drive unit',title:'External assembly',
+      notes:[
+        [8,4,'Tiller grip','The extended handle gives the operator leverage when turning the motor.','left',14],
+        [69,6,'Folding joint','The pivot lets the tiller swing down alongside the shaft for storage.','right',20],
+        [38,60,'Transom clamp','The adjustable jaws hold the motor against the stern of the boat.','left',64],
+        [74,94,'Drive unit','The motor and propeller sit together below the waterline, clear of the boat’s interior.','right',82]
+      ]
+    }],
+    gallery:[
+      ['open','Extended','The tiller reaches into the boat so the operator can steer from a seated position.'],
+      ['closed','Stowed','The folded tiller reduces the width of the motor for storage.'],
+      ['open-angle','Steering axis','The long shaft positions the drive below the stern while the tiller stays within reach.'],
+      ['open-mount','Clamp detail','The two adjustment handles allow the operator to tighten the clamp by hand.']
+    ]
   },
   {
-    slug:'watercraft',title:'Hydrofoil watercraft',family:'Ride concept',index:'Ride',
-    models:[['craft','Watercraft']],
-    brief:'A seated electric watercraft with a retractable rear foil. The saddle, handlebars and foot decks frame the riding position.',
-    feature:'Rider contact points',photo:'craft-detail',ratio:16/9,alt:'Close view of the handlebars and saddle in low evening light',
-    notes:[
-      [33,18,'Handlebars','The central display sits between the rider’s hands.'],
-      [63,49,'Saddle','The raised rear edge supports the seated riding position.']
-    ],
-    second:'ride',secondAlt:'Third-person view from the interactive Waydoo riding experience',
-    caption:'The riding view follows the craft across open water, with heading, speed and foil controls on the dashboard.',
-  },
+    slug:'watercraft', title:'Hydrofoil watercraft', family:'Ride concept',index:'Concept',
+    models:[['craft','Watercraft']],concept:true,
+    brief:'A seated electric hydrofoil concept with a retractable rear foil. The rider can steer, monitor speed and adjust the foil from the handlebars.',
+    feature:'A seated riding position',
+    plates:[{
+      photo:'craft-deck',alt:'Cockpit seen from directly above',title:'Rider contact points',
+      notes:[
+        [37,14,'Handlebar grips','The wide grips give the rider two stable points of contact while turning.','left',14],
+        [37,50,'Central display','The rider can check speed, heading and battery level between the grips.','left',84],
+        [68,50,'Leather saddle','The raised rear edge supports the rider when accelerating from a seated position.','right',17],
+        [62,82,'Rubber footrests','Textured pads give both feet a secure place to brace against the deck.','right',83]
+      ]
+    }],
+    gallery:[
+      ['craft','Bow perspective','The central body rises from the hull to support the handlebars.'],
+      ['craft-aft','Stern perspective','A slim tail light sits beneath the seat, above the rear deck.'],
+      ['craft-beam','Side profile','The front and rear foils carry the hull above the surface once the craft gains speed.'],
+      ['craft-cockpit','Cockpit detail','The leather panel ahead of the saddle provides a soft contact surface for the rider’s knees.']
+    ]
+  }
 ];

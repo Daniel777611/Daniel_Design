@@ -435,3 +435,7 @@
 }
 
 
+.production{display:flex;align-items:center;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;padding:12px clamp(16px,3vw,48px) 22px;color:#f6f6f6;font-size:clamp(15px,1.4vw,23px);letter-spacing:-.025em}
+.production strong{font-weight:550}
+.production span{font-size:clamp(12px,1.12vw,18px);color:#cecfd3;letter-spacing:0}
+.production strong span{margin-inline:10px;color:#93949b}

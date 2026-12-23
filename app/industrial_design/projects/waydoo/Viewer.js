@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { files } from './collection';
+import Link from 'next/link';
+import { base, files } from './collection';
 import s from './marine.module.css';
 
 export default function Viewer({item}){
@@ -29,6 +30,12 @@ export default function Viewer({item}){
   const ready=phase==='ready';
   return <div className={s.viewer+' '+(expanded?s.expanded:'')} data-status={phase} data-model={model}>
     <div className={s.toolbar}>
+      {item.variants && <div className={s.switcher} aria-label="Master Plus finishes">
+        {item.variants.map(([key,label,slug])=>
+          <Link key={key} href={base+'/'+slug} aria-current={key===model?'page':undefined} scroll={false}>
+            <span className={s[key]}/>{label}
+          </Link>)}
+      </div>}
       {item.models.length>1 && <div className={s.switcher}>{item.models.map(([key,label])=>
         <button type="button" key={key} aria-pressed={model===key} onClick={()=>set(key)}>
           {['coral','master'].includes(key) && <span className={s[key]}/>}{label}
@@ -38,11 +45,11 @@ export default function Viewer({item}){
       </button>
     </div>
     <div className={s.frame}>
-      {!ready && <img className={s.poster} src={files+model+'.webp'} alt={item.title}/>}
+      {!ready && <img className={s.poster} src={files+model+'.webp?v=studio2'} alt={item.title}/>}
       <div className={s.viewport} ref={host} style={{opacity:ready?1:0}} aria-label={item.title+' interactive 3D view'} />
     </div>
     <div className={s.controls}>
-      {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly study':'Drag to rotate'}</span>
+      {ready?<><span className={s.hint}><svg width="27" height="18" viewBox="0 0 30 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M14 14C-3 14 -3 4 15 4S32 14 20 14 M10 10L15 14L10 17"/></svg>{spread?'Assembly view':'Drag to rotate'}</span>
       {model!=='craft' && <button type="button" aria-pressed={spread} onClick={()=>{engine.current?.separate(!spread);explode(!spread)}}>{spread?'Reassemble':'Exploded view'}</button>}
       <div className={s.tools}>
         <button type="button" aria-label="Zoom out" onClick={()=>engine.current?.zoom(1.17)}>−</button>

@@ -25,11 +25,12 @@ export default function HomePage() {
 
             <Link className={styles.marine} href="/industrial_design/projects/waydoo">
                 <span>
-                    <small>Marine collection</small>
+                    <small>Marine products</small>
                     <strong>Waydoo</strong>
+                    <em>Flyer EVO · Mass-produced and sold</em>
                     <span>Explore in 3D ↗</span>
                 </span>
-                <img src="/projects/industrial_design/waydoo/coral.webp" alt="Flyer EVO hydrofoil with orange gradient graphics" />
+                <img src="/projects/industrial_design/waydoo/coral.webp" alt="Waydoo Flyer EVO Master Plus, 75 L Sunset board" />
             </Link>
 
             {/* BestProject Section */}
@@ -37,7 +38,8 @@ export default function HomePage() {
                 
             <Link href="/industrial_design/projects/project1">
                 <div className={styles.bestProjectContainer}>
-                <Image src="/projects/industrial_design/project1/1.jpg" alt="Best Project Cover" className={styles.bestProjectImage} width={1920} height={1080}/>
+                <div className={styles.production}><strong>MUROBOTIX</strong><span>EELITE · Mass-produced and sold</span></div>
+                <Image src="/projects/industrial_design/project1/1.jpg" alt="MUROBOTIX EELITE electric tractor" className={styles.bestProjectImage} width={1920} height={1080}/>
                 </div>
                 </Link>
                 

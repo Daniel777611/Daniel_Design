@@ -23,10 +23,10 @@ function studioMap(renderer) {
 }
 
 const offsets={
-  board:{body:[0,.12,0],mast:[0,0,0],drive:[0,-.065,0],wing:[0,-.13,0]},
+  // Metres in the source assembly. The sealed drive moves as one unit.
+  board:{body:[0,.11,0],battery:[0,.44,0],mast:[0,0,0],drive:[0,-.064,0],wing:[0,-.128,0]},
   remote:{cover:[0,.052,0],screen:[0,.025,0],body:[0,-.012,0],trigger:[0,-.033,-.028]},
   motor:{grip:[.11,.08,0],clamp:[.21,0,0],drive:[0,-.16,0]},
-  craft:{FrontFoil:[0,-.34,.1],RearFoil:[0,-.34,-.1],Shell:[0,.14,0]},
 };
 
 function finish(mesh,model) {
@@ -48,9 +48,14 @@ function finish(mesh,model) {
   }
   if(mat.transparent){mat.depthWrite=false;mesh.renderOrder=id===891?2:1}
   const graphic=['master','coral'].includes(model) && [11,13,14,15,16,17,18,88,89,90,91].includes(id);
+  const tread=group?.endsWith('Tread');
+  if(tread){
+    // Avoid black glints on the sub-pixel vertical walls of the embossed EVA.
+    mat.roughness=.94;mat.metalness=0;
+  }
   if(group==='wing'){mat.roughness=.37;mat.color.multiplyScalar(1.26)}
   if(graphic) {
-    mat.polygonOffset=true;mat.polygonOffsetFactor=-1.3;mat.polygonOffsetUnits=-6;
+    mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-4;
   }
   // Fine grain stays attached to the actual surface during orbit. Fade it below pixel size.
   if(!mat.transparent && !graphic && id!==480) {
@@ -67,6 +72,14 @@ function finish(mesh,model) {
           float grain=(fract((cell.x+cell.y)*cell.z)-.5)*visibleGrain;
           roughnessFactor=clamp(roughnessFactor+grain*.12,.1,1.);
           diffuseColor.rgb*=1.+grain*.12;`);
+      if(tread) shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+         // The edge of a 1 mm tread is smaller than a pixel at product scale.
+         // Integrate it into the deck normal until the user moves in close.
+         vec3 deckNormal=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+         float pixelSize=length(fwidth(vFinish));
+         float blend=.68+.27*smoothstep(.00065,.0029,pixelSize);
+         normal=normalize(mix(normal,deckNormal,blend));`);
       const edge = group==='wing' || group==='mast' || model==='open' || model==='closed';
       if(edge) shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
         'float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); outgoingLight+=vec3(.095,.121,.16)*rim;\n#include <opaque_fragment>');
@@ -77,7 +90,7 @@ function finish(mesh,model) {
 }
 
 export async function mount(host,files,model,signal,onError) {
-  const res=await fetch(files+model+'.glb',{signal});
+  const res=await fetch(files+model+'.glb?v=exterior2',{signal});
   if(!res.ok)throw new Error('Model '+res.status);
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const {scene:asset}=await loader.parseAsync(await res.arrayBuffer(),files);
@@ -87,7 +100,7 @@ export async function mount(host,files,model,signal,onError) {
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
   const canvas=renderer.domElement;
   host.append(canvas);canvas.tabIndex=0;canvas.setAttribute('aria-label','3D model. Drag or use the arrow keys to rotate.');
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.18,60);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(14.5,1,.5,72);
   const environment=studioMap(renderer);scene.environment=environment.texture;scene.environmentIntensity=.92;
   const lights=[[3,5,2,1.25,0xfff4eb],[-3,2,-4,2,0xe1eeff],[0,-3,4,.65,0xc8ddff]];
   for(const [x,y,z,strength,color] of lights){const l=new T.DirectionalLight(color,strength);l.position.set(x,y,z);scene.add(l)}
@@ -99,31 +112,20 @@ export async function mount(host,files,model,signal,onError) {
   if(is75) {
     const key=new T.DirectionalLight(0xfff8f1,2.45);
     key.position.set(-3,-2.7,4);scene.add(key);
+    const bounce=new T.DirectionalLight(0xf0f6ff,1.65);
+    bounce.position.set(3,-3,-4);scene.add(bounce);
     const edge=new T.DirectionalLight(0xc4d9ff,1.05);
     edge.position.set(-4,2,3);scene.add(edge);
-    rig.position.set(.075,-.30,0);
+
   }
   const type=isMotor?'motor':model==='craft'||model==='remote'?model:'board';
-  const moves=[],samples=[];
-  if(is75){
-    // Look across the keel so both wing profiles clear the orange underside.
-    const z=new T.Vector3(.55,-.64,.88).normalize();
-    const y=new T.Vector3().crossVectors(z,new T.Vector3(.82,.58,-.1)).normalize();
-    const x=new T.Vector3().crossVectors(y,z);
-    rig.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z).transpose());
-  }
-  if(model==='pro'||model==='max')rig.rotation.z=-.26;
-  if(model==='remote')rig.rotation.z=-.13;
-  if(type==='craft'){
-    for(const key of Object.keys(offsets.craft)){
-      const node=asset.getObjectByName(key);
-      if(node)moves.push([node,node.position.clone(),new T.Vector3(...offsets.craft[key])]);
-    }
-  }
+  const moves=[],meshes=[];
+  // The original assembly stays upright. Change elevation with the camera,
+  // never by rolling the product away from its physical vertical axis.
   rig.updateMatrixWorld(true);
   asset.traverse(mesh=>{
     if(!mesh.isMesh)return;
-    const group=finish(mesh,model),delta=offsets[type][group];
+    const group=finish(mesh,model),delta=offsets[type]?.[group?.replace(/Tread$/, '')];
     if(delta){
       // Meshopt decodes positions through a quantized parent transform.
       const toLocal=new T.Matrix3().setFromMatrix4(mesh.parent.matrixWorld).invert()
@@ -143,31 +145,49 @@ export async function mount(host,files,model,signal,onError) {
       map.colorSpace=T.SRGBColorSpace;
       mesh.material.dispose();mesh.material=new T.MeshBasicMaterial({map,side:T.DoubleSide});
     }
-    const points=[];
-    for(let i=0;i<pos.count;i+=Math.max(1,Math.floor(pos.count/1400)))points.push(new T.Vector3().fromBufferAttribute(pos,i));
-    samples.push([mesh,points]);
+    meshes.push(mesh);
   });
   const orbit=new OrbitControls(camera,canvas);
   orbit.enablePan=false;orbit.enableZoom=false;orbit.enableDamping=!matchMedia("(prefers-reduced-motion: reduce)").matches;orbit.dampingFactor=.28;
-  orbit.rotateSpeed=.8;orbit.mouseButtons.RIGHT=T.MOUSE.ROTATE;
-  orbit.minDistance=1.5;orbit.maxDistance=24;
-  const view=new T.Vector3(...(is75?[0,0,1]:isMotor?[.52,.25,-1]:type==='craft'?[1,.35,.73]:model==='remote'?[-1,1,.52]:[1,.54,-.74])).normalize();
-  let last=0,raf=0,amount=0,target=0,zoom=1,baseDistance=5;
+  orbit.rotateSpeed=.51;orbit.mouseButtons.RIGHT=T.MOUSE.ROTATE;
+  orbit.minDistance=1.5;orbit.maxDistance=Infinity;
+  const view=new T.Vector3(...(is75?[1,-.87,-.89]:isMotor?[.52,.25,-1]:type==='craft'?[1,.42,.68]:model==='remote'?[-1,1,.52]:[-1,.62,.91])).normalize();
+  camera.position.copy(view).multiplyScalar(8);
   const noMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  function fit(){
-    camera.position.copy(view).multiplyScalar(7);camera.lookAt(0,0,0);
-    camera.updateMatrixWorld();rig.updateMatrixWorld(true);
-    const local=new T.Vector3(),m=new T.Matrix4(),tan=Math.tan(T.MathUtils.degToRad(camera.fov/2));
-    baseDistance=0;
-    for(const [mesh,points] of samples) {
-      m.multiplyMatrices(camera.matrixWorldInverse,mesh.matrixWorld);
-      for(const p of points){
-        local.copy(p).applyMatrix4(m);
-        baseDistance=Math.max(baseDistance,local.z+7+Math.max(Math.abs(local.x)/camera.aspect,Math.abs(local.y))/(tan*.91));
+  let last=0,raf=0,amount=0,target=0,zoom=1,baseDistance=8,spreadDistance=8;
+  let liftCamera=false,initialPhi=0;
+  orbit.addEventListener('start',()=>{liftCamera=false});
+  const pose=t=>{
+    for(const [mesh,start,delta] of moves)mesh.position.copy(start).addScaledVector(delta,t);
+    if(type==='board')rig.position.y=-.15*t*scale;
+  };
+  const radiusAt=t=>{
+    pose(t);
+    rig.updateMatrixWorld(true);
+    let radius=0;
+    const local=new T.Vector3();
+    for(const mesh of meshes){
+      const points=mesh.geometry.attributes.position;
+      for(let i=0;i<points.count;i++){
+        local.fromBufferAttribute(points,i).applyMatrix4(mesh.matrixWorld);
+        radius=Math.max(radius,local.lengthSq());
       }
     }
-    camera.position.copy(view).multiplyScalar(baseDistance*zoom);orbit.update();
+    return Math.sqrt(radius);
+  };
+  // A fixed sphere for each configuration keeps the distance constant through
+  // a full turn. Never recompute the zoom from the silhouette during a drag.
+  const radius=radiusAt(0),spreadRadius=moves.length?radiusAt(1):radius;
+  meshes.length=0;
+  function tilt(t) {
+    if(liftCamera){
+      const s=new T.Spherical().setFromVector3(camera.position);
+      s.phi=T.MathUtils.lerp(initialPhi,1.23,t);
+      camera.position.setFromSpherical(s);
+    }
   }
+  pose(0);
+  const distance=()=>T.MathUtils.lerp(baseDistance,spreadDistance,amount)*zoom;
   function tick(){
     raf=0;
     if(signal.aborted)return;
@@ -176,8 +196,8 @@ export async function mount(host,files,model,signal,onError) {
       amount=noMotion?target:T.MathUtils.damp(amount,target,8,Math.max(.01,(now-last)/1000));
       last=now;
       if(Math.abs(target-amount)<.004)amount=target;
-      for(const [mesh,start,delta] of moves)mesh.position.copy(start).addScaledVector(delta,amount);
-      camera.position.setLength(baseDistance*zoom*(1+.34*amount));
+      pose(amount);tilt(amount);
+      camera.position.setLength(distance());
       invalidate();
     }
     if(orbit.update())invalidate();
@@ -186,10 +206,19 @@ export async function mount(host,files,model,signal,onError) {
   function invalidate(){if(!raf&&!signal.aborted)raf=requestAnimationFrame(tick)}
   function resize(){
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2,Math.sqrt(2350000/(w*h))));
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-    const old=camera.position.clone();fit();
-    if(old.length()>1)camera.position.copy(old.normalize()).multiplyScalar(baseDistance*zoom*(1+.34*amount));
+    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio||1,1.65),2,Math.sqrt(2850000/(w*h))));
+    renderer.setSize(w,h,false);camera.aspect=w/h;
+    const halfFov=Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.min(1,camera.aspect));
+    // The straight-line interpolation of every vertex lies inside the
+    // interpolated sphere. A six-percent gutter also clears the UI on mobile.
+    const framing=1/Math.sin(Math.atan(.88*Math.tan(halfFov)));
+    baseDistance=radius*framing;
+    spreadDistance=spreadRadius*framing;
+    // Preserve depth precision across portrait full view and the manual zoom range.
+    camera.near=.12*Math.min(baseDistance,spreadDistance);
+    camera.far=2*Math.max(baseDistance,spreadDistance);
+    camera.updateProjectionMatrix();
+    camera.position.setLength(distance());
     invalidate();
   }
   const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -197,7 +226,7 @@ export async function mount(host,files,model,signal,onError) {
   canvas.addEventListener('webglcontextlost',onError,{signal});
   canvas.addEventListener('keydown',e=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
-    e.preventDefault();
+    e.preventDefault();liftCamera=false;
     const s=new T.Spherical().setFromVector3(camera.position);
     s.theta+=e.key==='ArrowLeft'?-.16:e.key==='ArrowRight'?.16:0;
     s.phi+=e.key==='ArrowUp'?-.16:e.key==='ArrowDown'?.16:0;
@@ -209,8 +238,17 @@ export async function mount(host,files,model,signal,onError) {
   },{once:true});
   cancelAnimationFrame(raf);tick();
   return {
-    separate(on){last=performance.now();target=on?1:0;invalidate()},
-    zoom(f){zoom=T.MathUtils.clamp(zoom*f,.4,1.6);camera.position.setLength(baseDistance*zoom*(1+.34*amount));invalidate()},
-    reset(){last=performance.now();target=0;zoom=1;camera.position.copy(view).multiplyScalar(baseDistance);orbit.update();invalidate()},
+    separate(on){
+      if(!moves.length)return;
+      if(on){
+        zoom=1;
+        const s=new T.Spherical().setFromVector3(camera.position);
+        liftCamera=type==='board' && amount===0 && (s.phi>1.45 || s.phi<.62);
+        initialPhi=s.phi;
+      }else liftCamera=false;
+      last=performance.now();target=on?1:0;invalidate();
+    },
+    zoom(f){zoom=T.MathUtils.clamp(zoom*f,.4,1.6);camera.position.setLength(distance());invalidate()},
+    reset(){liftCamera=false;last=performance.now();target=0;zoom=1;camera.position.copy(view).multiplyScalar(distance());orbit.update();invalidate()},
   };
 }

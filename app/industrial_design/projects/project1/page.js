@@ -347,6 +347,10 @@ export default function Project1() {
                 </nav>
             </header>
 
+            <div className={styles.production}>
+                <strong>MUROBOTIX <span>/</span> EELITE</strong>
+                <span>Mass-produced and sold</span>
+            </div>
             {/* Video Section */}
             <section className={styles.videoSection}>
                 <video ref={videoRef} id="project1Video" autoPlay 
