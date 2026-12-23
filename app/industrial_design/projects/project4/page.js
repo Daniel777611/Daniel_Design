@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import ProjectGallery from '../../ProjectGallery';
+import KitchenExperience from './KitchenExperience';
 import styles from './project3.module.css';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
@@ -390,6 +391,8 @@ export default function Project3() {
                 </div>
             )}
 
+
+            <KitchenExperience />
 
             <div className={styles.sectionSeparator}>
 

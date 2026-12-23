@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import styles from "./KitchenExperience.module.css";
+
+const source = "/projects/industrial_design/project4/experience";
+
+export default function KitchenExperience() {
+  const [active, setActive] = useState(false);
+  const dialog = useRef(null);
+  const frame = useRef(null);
+  const entry = useRef(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const overlay = dialog.current;
+    const room = frame.current;
+    const previous = document.documentElement.style.overflow;
+    const exit = (event) => {
+      if (event.source === room.contentWindow && event.origin === location.origin &&
+          event.data?.type === "fridgeisland-exit") setActive(false);
+    };
+    window.addEventListener("message", exit);
+    document.documentElement.style.overflow = "hidden";
+    overlay.showModal();
+    room.focus({ preventScroll: true });
+    const trigger = entry.current;
+    return () => {
+      window.removeEventListener("message", exit);
+      document.documentElement.style.overflow = previous;
+      if (overlay.open) overlay.close();
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [active]);
+
+  return (
+    <section id="kitchen-experience" className={styles.experience} aria-label="FridgeIsland virtual kitchen">
+      <button type="button" ref={entry} onClick={() => setActive(true)}
+        className={styles.launch} aria-label="Enter kitchen" aria-haspopup="dialog">
+        <Image src={source + "/preview.webp"} alt="" width={1920} height={1080} unoptimized />
+        <span className={styles.copy}>
+          <span className={styles.eyebrow}>FRIDGEISLAND &nbsp; / &nbsp; 3D WALKTHROUGH</span>
+          <span className={styles.title}>Step into the kitchen</span>
+          <span className={styles.detail}>Stock the fridge on one side. Take out ingredients on the other.</span>
+          <span className={styles.cta}>Enter kitchen <span aria-hidden="true">↗</span></span>
+        </span>
+      </button>
+      {active && <dialog ref={dialog} className={styles.overlay} aria-label="FridgeIsland kitchen" onCancel={() => setActive(false)}>
+        <iframe ref={frame} src={source + "/index.html"} title="Explore FridgeIsland in first person"
+          allowFullScreen onLoad={() => frame.current?.contentWindow?.focus()} />
+      </dialog>}
+    </section>
+  );
+}

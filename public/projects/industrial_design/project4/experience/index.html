@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>FridgeIsland · Step inside</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="experience.css?v=1" />
+    <script type="importmap">
+      { "imports": { "three": "/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js" } }
+    </script>
+  </head>
+  <body>
+    <canvas id="room" aria-label="First person FridgeIsland kitchen"></canvas>
+    <header>
+      <button id="exit" type="button"><span aria-hidden="true">×</span> Exit kitchen</button>
+      <div class="wordmark"><span>FRIDGEISLAND</span></div>
+      <div class="tools">
+        <button id="help" aria-label="Show controls" aria-expanded="true">?</button
+        ><button id="fullscreen" aria-label="Toggle full screen">⛶</button>
+      </div>
+    </header>
+    <nav aria-label="Visit a side of the kitchen">
+      <button data-station="storage" aria-pressed="false"><span>01</span> Stock</button>
+      <button data-station="work" aria-pressed="false"><span>02</span> Prep</button>
+      <button data-station="wash" aria-pressed="false"><span>03</span> Clean</button>
+      <button data-station="dining" aria-pressed="false"><span>04</span> Gather</button>
+    </nav>
+    <div id="loading" role="status">Opening the kitchen…</div>
+    <div id="cursor" aria-hidden="true"></div>
+    <aside id="instructions" hidden>
+      <p>Make yourself at home.</p>
+      <div><kbd>W A S D</kbd> or the arrow keys to walk</div>
+      <div>Drag to look · Click a feature or press <kbd>E</kbd></div>
+      <div class="mobile-copy">Left thumb to walk · Drag to look · Tap a feature to use it</div>
+      <div>Choose Stock to load the fridge, then Prep to take food out.</div>
+    </aside>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section id="focus-card" data-active="false">
+      <div>
+        <small>EXPLORE THE DESIGN</small>
+        <h1 id="focus-title">Welcome to FridgeIsland</h1>
+        <p id="focus-description">Walk around the island. Open a door to see how the two sides connect.</p>
+      </div>
+      <button id="interact" disabled>Point at a feature</button>
+    </section>
+    <div id="joystick" role="group" aria-label="Drag to walk">
+      <div id="thumb"></div>
+      <span>WALK</span>
+    </div>
+    <button id="reset" aria-label="Return to entrance and close doors">Reset room ↺</button>
+    <script type="module">
+      const exit = document.getElementById('exit');
+      let leaving = false;
+      exit.onclick = () => {
+        if (leaving) return;
+        leaving = true;
+        if (window.parent !== window) parent.postMessage({ type: 'fridgeisland-exit' }, location.origin);
+        else location.replace('/industrial_design/projects/project4#kitchen-experience');
+      };
+      // A touch immediately after a drag or rotation can end without a click.
+      exit.addEventListener('pointerup', (event) => {
+        if (event.pointerType !== 'touch') return;
+        const { left, right, top, bottom } = exit.getBoundingClientRect();
+        if (
+          event.clientX >= left &&
+          event.clientX <= right &&
+          event.clientY >= top &&
+          event.clientY <= bottom
+        )
+          exit.click();
+      });
+      addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') exit.click();
+      });
+      import('./experience.js?v=1').catch((error) => {
+        console.error(error);
+        const loading = document.getElementById('loading');
+        loading.hidden = false;
+        loading.textContent =
+          'The kitchen could not load. Check your connection and WebGL, then try again.';
+        document
+          .querySelectorAll('nav, #focus-card, .tools, #joystick, #reset, #cursor')
+          .forEach((el) => (el.hidden = true));
+      });
+    </script>
+  </body>
+</html>

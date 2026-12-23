@@ -1,0 +1,451 @@
+import * as T from 'three';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { buildKitchen } from './scene.js?v=1';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('room'),
+  notice = $('notice'),
+  prompt = $('interact'),
+  hint = $('focus-title'),
+  description = $('focus-description');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setClearColor(0xe5e3dc);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.94;
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(58, 1, 0.025, 32);
+camera.rotation.order = 'YXZ';
+const environment = new RoomEnvironment();
+const pmrem = new T.PMREMGenerator(renderer),
+  env = pmrem.fromScene(environment, 0.03);
+scene.environment = env.texture;
+scene.environmentIntensity = 0.48;
+environment.dispose();
+pmrem.dispose();
+const kitchen = await buildKitchen();
+scene.add(kitchen.world);
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
+  eye = 1.57;
+const keys = new Set(),
+  ray = new T.Raycaster(),
+  pointer = new T.Vector2();
+const cursor = $('cursor'),
+  joystick = $('joystick'),
+  thumb = $('thumb');
+const features = Object.fromEntries(kitchen.targets.map((f) => [f.id, f]));
+const stations = {
+  work: { position: V(1.04, eye, 1.99), look: V(1.04, 0.86, 0.56), name: 'Prep side', drawer: 'drawer-F1' },
+  storage: {
+    position: V(1.04, eye, -2.15),
+    look: V(1.04, 0.86, -0.56),
+    name: 'Grocery side',
+    drawer: 'drawer-B1',
+  },
+  wash: { position: V(-0.3, eye, 1.31), look: V(-0.39, 1.0, 0.05), name: 'Cleaning area' },
+  dining: { position: V(-2.56, eye, -1.75), look: V(-1.01, 0.91, -0.34), name: 'Dining counter' },
+};
+let yaw,
+  pitch,
+  focus,
+  drag,
+  last,
+  t = 0,
+  noticeTimer,
+  helpTimer,
+  station,
+  action;
+let moveX = 0,
+  moveY = 0,
+  route = [],
+  dirty = true,
+  shadowDirty = true,
+  manual = false;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function say(message) {
+  notice.textContent = message;
+  notice.classList.add('show');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => notice.classList.remove('show'), 2400);
+}
+function help(visible) {
+  clearTimeout(helpTimer);
+  $('instructions').hidden = !visible;
+  $('help').setAttribute('aria-expanded', String(visible));
+}
+function clearRoute() {
+  route = [];
+  station = null;
+  manual = true;
+  help(false);
+  document.querySelectorAll('[data-station]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  dirty = true;
+}
+function entrance() {
+  clearRoute();
+  manual = false;
+  keys.clear();
+  moveX = moveY = 0;
+  kitchen.reset();
+  const vertical = innerWidth < innerHeight;
+  camera.position.set(vertical ? -4.05 : -2.68, eye, vertical ? 3.87 : 3.16);
+  yaw = vertical ? -0.753 : -0.697;
+  pitch = vertical ? -0.155 : -0.204;
+  shadowDirty = true;
+}
+$('fullscreen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    say('The kitchen already fills the available screen.');
+  }
+};
+$('help').onclick = () => help($('instructions').hidden);
+$('reset').onclick = () => {
+  entrance();
+  say('Back at the entrance.');
+};
+function inside(x, z) {
+  if (x < -5 || x > 4.32 || z < -4 || z > 4) return true;
+  return kitchen.volumes.some(
+    (b) => x > b.minX - 0.22 && x < b.maxX + 0.22 && z > b.minZ - 0.22 && z < b.maxZ + 0.22,
+  );
+}
+function move(dx, dz) {
+  if (!inside(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
+  if (!inside(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
+}
+// Route through visible corners so the guided walk also works from a free-walk position.
+function pathTo(goal) {
+  const nodes = [camera.position.clone(), goal];
+  for (const b of kitchen.volumes) {
+    for (const x of [b.minX - 0.25, b.maxX + 0.25])
+      for (const z of [b.minZ - 0.25, b.maxZ + 0.25]) {
+        if (!inside(x, z)) nodes.push(V(x, eye, z));
+      }
+  }
+  const cost = nodes.map(() => Infinity),
+    prev = [],
+    seen = new Set();
+  cost[0] = 0;
+  while (seen.size < nodes.length) {
+    let i = -1;
+    for (let k = 0; k < nodes.length; k++) if (!seen.has(k) && (i < 0 || cost[k] < cost[i])) i = k;
+    if (i === 1 || !Number.isFinite(cost[i])) break;
+    seen.add(i);
+    for (let j = 0; j < nodes.length; j++) {
+      const a = nodes[i],
+        b = nodes[j],
+        length = a.distanceTo(b);
+      if (seen.has(j) || cost[j] <= cost[i] + length) continue;
+      const steps = Math.ceil(length / 0.015);
+      let free = true;
+      for (let k = 1; k < steps; k++) {
+        if (inside(a.x + ((b.x - a.x) * k) / steps, a.z + ((b.z - a.z) * k) / steps)) {
+          free = false;
+          break;
+        }
+      }
+      if (free) {
+        cost[j] = cost[i] + length;
+        prev[j] = i;
+      }
+    }
+  }
+  const path = [];
+  for (let i = 1; i > 0; i = prev[i]) path.unshift(nodes[i]);
+  return path;
+}
+function lookAtStation(factor) {
+  const look = station.look.clone().sub(camera.position);
+  const dest = -Math.atan2(look.x, -look.z);
+  yaw += Math.atan2(Math.sin(dest - yaw), Math.cos(dest - yaw)) * factor;
+  pitch += (Math.atan2(look.y, Math.hypot(look.x, look.z)) - pitch) * factor;
+}
+function go(key) {
+  clearRoute();
+  keys.clear();
+  moveX = moveY = 0;
+  station = stations[key];
+  // Stow the shared drawer before walking around the same island.
+  for (const f of kitchen.targets) if (f.id.startsWith('drawer') && f.state()) f.operate();
+  route = reduced ? [station.position] : pathTo(station.position);
+  document.querySelector('[data-station="' + key + '"]').setAttribute('aria-pressed', 'true');
+}
+document.querySelectorAll('[data-station]').forEach((b) => (b.onclick = () => go(b.dataset.station)));
+function atPointer(x = innerWidth / 2, y = innerHeight / 2) {
+  pointer.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
+  ray.setFromCamera(pointer, camera);
+  ray.far = 2.74;
+  const first = ray.intersectObject(kitchen.world, true).find(({ object }) => {
+    for (let node = object; node; node = node.parent) if (!node.visible) return false;
+    return !object.material?.transparent || object.userData.hit;
+  });
+  const data = first?.object.userData;
+  if (!data) return;
+  // Reach the near face even when the far end is visible through an open drawer.
+  const bay = data.bay ?? (data.hit?.id.startsWith('drawer-') ? data.hit.id.slice(-1) : null);
+  if (bay != null) return features['drawer-' + (camera.position.z > 0 ? 'F' : 'B') + bay];
+  return data.hit;
+}
+function interact(feature) {
+  if (!feature) {
+    say('Move closer, then select a handle or the faucet.');
+    return;
+  }
+  feature.operate();
+  dirty = true;
+  shadowDirty = true;
+  if (feature.state() && feature !== focus) say(feature.benefit);
+  else notice.classList.remove('show');
+}
+function present(title, copy, button, fn) {
+  action = fn;
+  if (hint.textContent === title && description.textContent === copy && prompt.textContent === button)
+    return;
+  hint.textContent = title;
+  description.textContent = copy;
+  prompt.hidden = !fn;
+  prompt.disabled = !fn;
+  prompt.textContent = button;
+  $('focus-card').dataset.active = String(!!fn);
+}
+function showFocus() {
+  focus = atPointer();
+  cursor.dataset.active = String(!!focus);
+  if (route.length)
+    return present('Walking to the ' + station.name.toLowerCase(), 'Drag the view to stop here.', '');
+  const drawer = station?.drawer
+    ? features[station.drawer]
+    : focus?.id.startsWith('drawer-') && focus.id.endsWith('1')
+      ? focus
+      : null;
+  if (drawer?.state()) {
+    if (drawer.id === 'drawer-B1') {
+      if (!kitchen.stocked)
+        return present(
+          'Stock the fridge',
+          'Add fresh produce to the middle drawer.',
+          'Load produce',
+          () => {
+            kitchen.transfer();
+            dirty = true;
+            shadowDirty = true;
+          },
+        );
+      return present(
+        'Groceries stored',
+        'Walk around to the other side to reach the same drawer.',
+        'Go to prep',
+        () => go('work'),
+      );
+    }
+    if (kitchen.prepared)
+      return present('Ready to prepare', 'Your ingredients are on the cutting board.', 'Go to sink', () =>
+        go('wash'),
+      );
+    if (kitchen.stocked)
+      return present(
+        'One drawer, two sides',
+        'Move the produce you just stored onto the cutting board.',
+        'Take produce',
+        () => {
+          kitchen.transfer();
+          interact(drawer);
+          if (station) lookAtStation(1);
+        },
+      );
+    return present(
+      'Open from either side',
+      'Stock this drawer from the other side of the island.',
+      'Go to stock',
+      () => go('storage'),
+    );
+  }
+  if (station === stations.work && kitchen.prepared)
+    return present('Ready to prepare', 'Your ingredients are on the cutting board.', 'Go to sink', () =>
+      go('wash'),
+    );
+  if (station === stations.wash) focus = features.tap;
+  if (focus) {
+    const open = focus.state();
+    let button = open ? 'Close' : 'Open';
+    if (focus.id === 'tap') button = open ? 'Stop water' : 'Run water';
+    if (focus.id === 'prep') button = open ? 'Clear board' : 'Place produce';
+    return present(focus.label, focus.benefit, button, () => interact(focus));
+  }
+  if (station === stations.dining)
+    return present(
+      'Dining counter',
+      'Sit across from the cook at the extended marble counter.',
+      'Go to prep',
+      () => go('work'),
+    );
+  present(
+    manual ? 'Explore the island' : 'Try the two-sided fridge',
+    manual
+      ? 'Select a drawer, lift a glass door or turn on the tap.'
+      : 'Start on the grocery side, then collect your ingredients on the prep side.',
+    'Go to stock',
+    () => go('storage'),
+  );
+}
+prompt.onclick = () => action?.();
+const codes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyE') {
+    e.preventDefault();
+    if (!e.repeat) action?.();
+    return;
+  }
+  if (codes.has(e.code)) {
+    e.preventDefault();
+    keys.add(e.code);
+    clearRoute();
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => {
+  keys.clear();
+  moveX = moveY = 0;
+  drag = null;
+  thumb.style.transform = 'translate(0,0)';
+});
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, id: e.pointerId };
+  canvas.classList.add('dragging');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 7) clearRoute();
+  yaw -= (e.clientX - drag.x) * 0.0044;
+  pitch -= (e.clientY - drag.y) * 0.0033;
+  pitch = T.MathUtils.clamp(pitch, -1.1, 0.65);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) {
+    const feature = atPointer(e.clientX, e.clientY);
+    if (route.length) clearRoute();
+    else {
+      help(false);
+      interact(feature);
+    }
+  }
+  drag = null;
+  canvas.classList.remove('dragging');
+});
+canvas.addEventListener('pointercancel', () => {
+  drag = null;
+  canvas.classList.remove('dragging');
+});
+joystick.onpointerdown = (e) => {
+  joystick.setPointerCapture(e.pointerId);
+  controlStick(e);
+  clearRoute();
+};
+joystick.onpointermove = (e) => {
+  if (joystick.hasPointerCapture(e.pointerId)) controlStick(e);
+};
+function controlStick(e) {
+  const b = joystick.getBoundingClientRect();
+  let x = e.clientX - b.x - b.width / 2,
+    y = e.clientY - b.y - b.height / 2;
+  const d = Math.hypot(x, y),
+    limit = b.width * 0.32;
+  if (d > limit) {
+    x *= limit / d;
+    y *= limit / d;
+  }
+  moveX = x / limit;
+  moveY = -y / limit;
+  thumb.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  dirty = true;
+}
+const release = () => {
+  moveX = moveY = 0;
+  thumb.style.transform = 'translate(0,0)';
+};
+joystick.onpointerup = release;
+joystick.onpointercancel = release;
+joystick.onlostpointercapture = release;
+function fit() {
+  const w = innerWidth,
+    h = innerHeight;
+  const dpr = Math.min(devicePixelRatio, Math.sqrt(2100000 / (w * h)), 1.6);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 73 : 56;
+  camera.updateProjectionMatrix();
+  dirty = true;
+}
+addEventListener('resize', fit);
+fit();
+entrance();
+document.addEventListener('visibilitychange', () => {
+  dirty = true;
+  last = undefined;
+  keys.clear();
+  release();
+});
+function render(now) {
+  requestAnimationFrame(render);
+  if (document.hidden) return;
+  const dt = Math.min(0.14, last === undefined ? 1 / 60 : (now - last) / 1000);
+  last = now;
+  t += dt;
+  const moving = keys.size || moveX || moveY || route.length;
+  if (!moving && !dirty && !kitchen.animating) return;
+  dirty = false;
+  if (route.length) {
+    const goal = route[0],
+      delta = goal.clone().sub(camera.position);
+    const travel = 1.58 * dt;
+    if (reduced || delta.length() <= travel) {
+      camera.position.copy(route.shift());
+      if (!route.length) {
+        if (station.drawer && !features[station.drawer].state()) features[station.drawer].operate();
+        dirty = true;
+      }
+    } else camera.position.addScaledVector(delta.normalize(), travel);
+    lookAtStation(route.length ? 1 - Math.exp(-6 * dt) : 1);
+  } else if (moving) {
+    let f =
+      Number(keys.has('KeyW') || keys.has('ArrowUp')) -
+      Number(keys.has('KeyS') || keys.has('ArrowDown')) +
+      moveY;
+    let side =
+      Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft')) +
+      moveX;
+    const len = Math.max(1, Math.hypot(f, side));
+    f /= len;
+    side /= len;
+    move(
+      (-Math.sin(yaw) * f + Math.cos(yaw) * side) * 1.3 * dt,
+      (-Math.cos(yaw) * f - Math.sin(yaw) * side) * 1.3 * dt,
+    );
+  }
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  camera.updateMatrixWorld();
+  renderer.shadowMap.needsUpdate = shadowDirty || kitchen.movingParts;
+  shadowDirty = false;
+  kitchen.update(dt, t);
+  kitchen.world.updateMatrixWorld();
+  showFocus();
+  renderer.render(scene, camera);
+}
+render(performance.now());
+canvas.dataset.ready = 'true';
+$('loading').hidden = true;
+help(true);
+helpTimer = setTimeout(() => help(false), 7000);

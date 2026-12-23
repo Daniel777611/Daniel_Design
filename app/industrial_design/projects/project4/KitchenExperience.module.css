@@ -1,0 +1,58 @@
+.experience {
+  margin: 0 auto 32px;
+  width: min(90%, 1200px);
+  scroll-margin-top: 88px;
+}
+.launch {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #202521;
+  text-align: left;
+  cursor: pointer;
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.launch img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; }
+.copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-direction: column;
+  gap: clamp(10px, 1vw, 18px);
+  padding: 5%;
+  background: linear-gradient(0deg, #0c1612e8, #0d130e7d 30%, transparent 60%);
+}
+.eyebrow { font-size: clamp(10px, .9vw, 13px); font-weight: 600; letter-spacing: .16em; color: #e2f1d4; }
+.title { font-size: clamp(32px, 4vw, 58px); letter-spacing: -.045em; line-height: 1.02; font-weight: 500; }
+.detail { font-size: clamp(14px, 1.25vw, 17px); line-height: 1.45; }
+.cta { display: flex; align-items: center; gap: 22px; padding: 14px 22px; margin-top: 8px; background: #fff; font-weight: 600; border-radius: 30px; color: #1e2821; font-size: 15px; }
+.launch:hover .cta, .launch:focus-visible .cta { background: #daedc9; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  overflow: hidden;
+  background: #f1f1ec;
+}
+.overlay::backdrop { background: #202521; }
+.overlay iframe { width: 100%; height: 100%; display: block; border: none; }
+@media (max-width: 760px) {
+  .copy { position: static; padding: 24px; background: #202924; }
+  .detail { max-width: 35ch; color: #e2e8de; }
+  .title { font-size: 28px; }
+  .eyebrow { font-size: 9px; }
+  .cta { padding: 12px 19px; font-size: 14px; }
+}
