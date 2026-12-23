@@ -149,7 +149,7 @@ export async function loadBoard(loader,key,instrument) {
 }
 
 // Two fixed lengths and a bend plane. Knees point along the toes even on
-// heel-side turns. Elbows are solved from the shoulder and controller position.
+// heel-side turns. Elbows use the same solver while the rider is braced on the deck.
 function hinge(a,b,pole,upper,lower) {
   const axis=b.clone().sub(a);
   const length=Math.max(.001,axis.length());
@@ -221,6 +221,95 @@ const arms=[
   [.82,.043],[.94,.04],[1,.042],[1.13,.042],[1.32,.048],[1.54,.041],[1.78,.03],[2.03,.026]
 ];
 
+// Local +Z runs from the wrist into the hand. The glove and the grip move
+// together. Keep the thumb opposite the four fingers around the handle.
+function glove(hand,remote,rubber,fabric) {
+  const segment=(a,b,r,parent=hand)=>{
+    const delta=b.clone().sub(a);
+    const piece=oval(parent,rubber,0,0,0,r,delta.length()*.5+r*.83,r);
+    piece.position.lerpVectors(a,b,.5);
+    piece.quaternion.setFromUnitVectors(up,delta.normalize());
+  };
+  oval(hand,rubber,0,0,.008,.029,.027,.031);
+  if(remote){
+    // Bring the handle through the fist, with the trigger at index height.
+    remote.rotation.set(-.44,Math.PI,0);
+    remote.position.set(.011,-.038,.114);
+    remote.name='Waydoo controller';
+    hand.add(remote);
+    oval(hand,fabric,-.011,0,.044,.024,.043,.047);
+    segment(vec(.008,.009,.022),vec(.033,.021,.042),.014);
+    segment(vec(.033,.021,.042),vec(.033,.03,.071),.012);
+    for(let i=0;i<4;i++){
+      const y=.031-.019*i,z=i===0?.118:.094-.006*i;
+      segment(vec(-.017,y,.063-.006*i),vec(-.009,y,z),.010);
+      segment(vec(-.009,y,z),vec(.021,y,z+.003),.0098);
+      segment(vec(.021,y,z+.003),vec(.031,y,z-.017),.009);
+    }
+  }else{
+    oval(hand,fabric,0,0,.045,.042,.027,.052);
+    const fingers=group(hand,'Fingers');
+    fingers.position.z=.073;
+    segment(vec(-.022,0,.03),vec(-.048,-.011,.066),.014);
+    segment(vec(-.048,-.011,.066),vec(-.054,-.015,.093),.011);
+    for(let i=0;i<4;i++){
+      const x=(i-1.5)*.018,len=[.069,.077,.072,.055][i];
+      const knuckle=vec(x*1.23,-.007,.008+.55*len);
+      segment(vec(x,0,0),knuckle,.010,fingers);
+      segment(knuckle,vec(x*1.32,-.02-i*.003,.008+len),.0085,fingers);
+    }
+    return fingers;
+  }
+}
+
+// During the push-up the deck fixes the wrist. Once the hand lifts, rotate
+// the upper arm from the shoulder, then flex the elbow toward the chest's
+// forward side. A world-space hand target can force the elbow to bend back.
+function poseArm({s,arm,hand,fingers},shoulder,press,release,plant,stand,yaw,twist,flow){
+  const lead=s===1;
+  const upper=.304, lower=.28;
+  const bearing=lead ? .17+.66*yaw : yaw+.12*plant;
+  const elevation=lead ? .32+.25*plant+.18*twist : .75+.28*plant+.25*stand+.12*flow-.18*twist;
+  const outward=vec(-s*Math.cos(bearing),0,s*Math.sin(bearing));
+  const humerus=outward.multiplyScalar(Math.sin(elevation)).addScaledVector(down,Math.cos(elevation));
+  const bend=lead ? vec(.15*plant+.19*twist,.12,1) : vec(Math.sin(bearing),.36,Math.cos(bearing));
+  bend.addScaledVector(humerus,-bend.dot(humerus)).normalize();
+  let angle=lead ? 1.47-.26*plant+.09*twist : .74-.29*plant-.14*stand+.08*twist;
+  if(release<1){
+    const contact=vec(-s*(lead ? .238:.216),lead ? .105:.028,lead ? .456:.422);
+    const reach=contact.sub(shoulder).clampLength(.17,.564);
+    const pole=vec(-s*.27,.13-.22*press,-1);
+    const a=hinge(shoulder,reach.clone().add(shoulder),pole,upper,lower).sub(shoulder);
+    const b=reach.sub(a);
+    angle=T.MathUtils.lerp(a.angleTo(b),angle,release);
+    a.normalize();
+    b.addScaledVector(a,-a.dot(b)).normalize();
+    humerus.lerp(a,1-release).normalize();
+    bend.lerp(b,1-release);
+    bend.addScaledVector(humerus,-bend.dot(humerus)).normalize();
+  }
+  const forearm=humerus.clone().multiplyScalar(Math.cos(angle)).addScaledVector(bend,Math.sin(angle));
+  const elbow=shoulder.clone().addScaledVector(humerus,upper);
+  const wrist=elbow.clone().addScaledVector(forearm,lower);
+  arm(shoulder,elbow,wrist,vec().crossVectors(humerus,bend).normalize());
+  hand.position.copy(wrist);
+
+  // Transport the wrist frame with the forearm. Keep the open palm on
+  // the pad while supporting weight, then relax the fingers as it leaves.
+  const line=forearm.clone();
+  if(!lead){
+    line.y*=release;
+    fingers.rotation.x=-.27*(1-release);
+  }
+  line.normalize();
+  const x=vec().crossVectors(up,line).normalize();
+  const y=vec().crossVectors(line,x).normalize();
+  x.crossVectors(y,line);
+  hand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,line));
+  hand.rotateZ(lead ? -.11 : -.24*release);
+  hand.rotateX(lead ? -.09 : .097*release);
+}
+
 export function createSurfer(remote,key){
   const mat=(color,roughness=.68,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
   const suitMat=mat(0x1b2127),rubber=mat(0x101418),panel=mat(0x333e46);
@@ -261,17 +350,8 @@ export function createSurfer(remote,key){
     oval(feet,suitMat,0,.068,-.006,.042,.056,.061);
     oval(feet,panel,0,.063,.061,.045,.015,.05).rotation.x=.25;
     const hand=group(rider,rear?'Balance hand':'Throttle hand');
-    oval(hand,rubber,0,0,0,.036,.05,.03);
-    if(!rear){
-      remote.rotation.y=Math.PI;remote.position.set(-.023,-.047,.034);
-      remote.name='Waydoo controller';hand.add(remote);
-      oval(hand,panel,-.027,.03,-.009,.016,.035,.013).rotation.z=.6;
-      for(let i=0;i<4;i++)oval(hand,suitMat,-.016,.032-i*.018,.036-i*.01,.033,.01,.013).rotation.y=.18;
-    }else{
-      for(let i=0;i<4;i++)oval(hand,rubber,(i-1.5)*.016,-.069,0,.009,.044-i*.003,.011).rotation.z=(i-1.5)*.1;
-      oval(hand,rubber,.035,-.017,.011,.013,.037,.012).rotation.z=.51;
-    }
-    return {s,hand,feet,footprint:feet.position.clone().addScaledVector(up,.079),
+    const fingers=glove(hand,rear?null:remote,rubber,suitMat);
+    return {s,hand,feet,fingers,footprint:feet.position.clone().addScaledVector(up,.079),
       leg:suit(rider,suitMat,legs),arm:suit(rider,suitMat,arms)};
   });
   // The first person camera sees the forward glove, controller and board.
@@ -309,17 +389,18 @@ export function createSurfer(remote,key){
       -.08-.026*knees+.031*lunge+.063*plant+stand*(.035*load-rearLoad-.015*flow)
     );
     torso.position.copy(hip);
-    const forwardBend=1.492-.5*press-.54*knees+.196*lunge+.092*plant
+    const forwardBend=1.276-.284*press-.54*knees+.196*lunge+.092*plant
       -stand*(.518-.6*flex+.33*pitch)-breath;
     const chestYaw=.32*lunge+.61*plant+twist*(.08+.28*feetDown);
     torso.rotation.set(forwardBend,chestYaw,-lean*(.33+.37*stand),'ZXY');
     head.position.set(0,.666,.031).applyQuaternion(torso.quaternion).add(hip);
-    head.position.y+=.118*(1-press);
+    head.position.y+=.048*(1-press);
     head.rotation.set(.47-.28*press-.08*knees+.07*flow,
       .07*feetDown+look*(.16+.41*feetDown),-.48*roll-.42*lean,'YXZ');
     eye.copy(head.position).add(vec(0,.017,.097).applyQuaternion(head.quaternion));
 
-    for(const {s,feet,footprint,leg,arm,hand} of limbs){
+    for(const limb of limbs){
+      const {s,feet,footprint,leg}=limb;
       const lead=s===1;
       const joint=hip.clone().add(vec(-s*.092*Math.cos(yaw),0,s*.092*Math.sin(yaw)));
       const swing=lead ? step(2,3.04) : step(3.04,4.02);
@@ -341,29 +422,8 @@ export function createSurfer(remote,key){
       leg(joint,knee,ankle,vec(Math.cos(yaw),0,-Math.sin(yaw)));
 
       const shoulder=vec(-s*.187,.47,0).applyQuaternion(torso.quaternion).add(hip);
-      const release=lead ? step(1.1,1.92) : step(1.18,2);
-      const wrist=vec(-s*.244,lead?.094:.056,(lead?.389:.397)+(lead?.132:.053)*press);
-      const target=lead
-        ? vec(.258*feetDown+.13*lean-.083*(1-feetDown),-.234+.107*stand+.06*twist,.375-.09*twist)
-        : vec(.193+.078*plant-.086*twist,-.342+.145*stand-.052*twist,.19-.571*plant-.11*flow+.061*twist);
-      target.applyAxisAngle(up,twist*(lead?.22:-.26)).add(shoulder);
-      wrist.lerp(target,release);
-      const reach=wrist.clone().sub(shoulder).clampLength(.09,.577);
-      wrist.copy(shoulder).add(reach);
-      const pole=vec(-s*.28,-.28,-1).lerp(
-        lead ? vec(-.31,-1,-.12) : vec(.87,-.36,-.36),release);
-      const elbow=hinge(shoulder,wrist,pole,.304,.28);
-      arm(shoulder,elbow,wrist,across);
-      if(lead){
-        hand.position.copy(wrist).add(vec(.015,.008,.029));
-        hand.rotation.set(-.29-.29*release,.08+lean,-.15+lean);
-      }else{
-        // Keep the free wrist aligned with the forearm after the palm lifts.
-        const fingers=wrist.clone().sub(elbow).normalize().lerp(down,.24).normalize();
-        const line=vec(0,-.08,1).lerp(fingers,release).normalize();
-        hand.quaternion.setFromUnitVectors(down,line);
-        hand.position.copy(wrist).addScaledVector(line,.033);
-      }
+      const release=lead ? step(.99,1.91) : step(1.08,2);
+      poseArm(limb,shoulder,press,release,plant,stand,chestYaw,twist,flow);
     }
   }
   update();
