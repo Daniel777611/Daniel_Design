@@ -170,10 +170,18 @@ body[data-mode="product"] .foil-panel progress::-webkit-progress-value { backgro
 }
 
 body[data-session] .view-toolbar{top:max(12px, env(safe-area-inset-top));right:max(12px, env(safe-area-inset-right))}
-body[data-board] .ride-instrument{display:none}
-body[data-board] .ride-panel{width:auto;justify-items:end}
-body[data-board] #speed{font:500 24px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:white;background:#10161dd9;padding:8px 16px;border-radius:24px}
-body[data-board] #speed::after{content:" km/h";font-size:12px}
+body[data-board] .ride-panel{width:auto;justify-items:end;gap:10px}
+body[data-board] .ride-instrument{
+  width:clamp(158px,min(16vw,25vh),208px);
+  padding:5px;
+  background:linear-gradient(145deg,#48525b,#161b20 42%,#232a31);
+  border:1px solid #ffffff78;
+  border-radius:15px;
+  box-shadow:0 4px 18px #0a192844,inset 0 0 0 1px #101419;
+  pointer-events:none;
+  user-select:none;
+}
+body[data-board] .ride-instrument canvas{border-radius:9px}
 body[data-session] .drive-buttons{display:flex;gap:5px;justify-content:flex-end}
 body[data-session] [data-drive]{border:1px solid #fff4;color:#fff;background:#141921cd;width:44px;height:44px;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none}
 body[data-session] [data-drive].active{background:#ed622c}
@@ -186,8 +194,19 @@ body[data-session] [data-drive].active{background:#ed622c}
   body[data-session] .ride-instrument{max-width:min(37vw,48vh);justify-self:center;margin-bottom:0}
   body[data-session]:not([data-board]) .ride-panel{left:50%;right:auto;transform:translateX(-50%);width:100%}
   body[data-session] .display-foil-hit{min-height:24px;min-width:25px}
-  body[data-board] #speed{font-size:18px;padding:8px 12px}
-  body[data-board] .ride-panel{right:50%;transform:translateX(50%);width:100%;justify-items:center;bottom:10px}
+  body[data-board] .ride-panel{
+    right:max(10px,env(safe-area-inset-right));
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + 53px);
+  }
+  body[data-board] .ride-instrument{
+    width:clamp(90px,min(30vw,28vh),142px);
+    max-width:none;
+    justify-self:end;
+    border-radius:10px;
+    padding:3px;
+  }
+  body[data-board] .ride-instrument canvas{border-radius:6px}
+  body[data-board] #ride-notice{position:fixed;top:53px;right:12px;font-size:12px}
   body[data-session] .controls button{font-size:11px;min-height:28px}
   body[data-session] .ride-tip{display:none}
 }

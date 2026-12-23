@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {loadBoard, createSurfer} from './board.js?v=surf2';
+import {loadBoard, createSurfer, boardPeakThrust, boardSpeedLimit} from './board.js?v=stance4';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { OrbitControls } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/OrbitControls.js';
 import { createOcean, sampleOcean } from './ocean.js?v=wake-plume';
@@ -66,7 +66,7 @@ if (surfing) {
   const path={master:'master-plus',coral:'master-plus-sunset',max:'max-plus',pro:'pro-plus-lite'};
   document.querySelector('.project-switcher a').href='/industrial_design/projects/waydoo/'+path[boardKey];
   document.title='Waydoo · Flyer EVO';
-  speedOutput.classList.remove('screen-reader');
+  speedOutput.setAttribute('aria-live','off');
   speedOutput.setAttribute('aria-label','Speed in km/h');
 }
 
@@ -83,7 +83,7 @@ async function start() {
   let camera = orbitCamera;
   const loader = new GLTFLoader();
   const [product, renderPackage] = await Promise.all([
-    surfing ? loadBoard(loader,boardKey) : loader.loadAsync(modelUrl.href),
+    surfing ? loadBoard(loader,boardKey,$('ride-instrument')) : loader.loadAsync(modelUrl.href),
     loadWaydooLook(renderer),
   ]);
   const {scene:model}=product;
@@ -178,6 +178,9 @@ async function start() {
   let rider;
   let riderMotion;
   let acceleration=0;
+  let drive=0;
+  let steerInput=0;
+  let lastRise=0;
   if(surfing){
     riderMotion=createSurfer(product.remote,boardKey);
     rider=riderMotion.rider;
@@ -269,7 +272,7 @@ async function start() {
     if(surfing){
       helmCamera.position.copy(riderMotion.eye).applyQuaternion(craft.quaternion).add(craft.position);
       helmTarget.copy(forward).applyAxisAngle(up,.23*turnRate+.09).multiplyScalar(5).add(helmCamera.position);
-      helmTarget.y-=2.15;
+      helmTarget.y-=.54+1.61*riderMotion.rise;
       helmCamera.lookAt(helmTarget);
       return;
     }
@@ -333,6 +336,7 @@ async function start() {
     speedOutput.value = '0';
     craft.position.set(rideLaunch.x, -waterline, rideLaunch.z);
     craft.rotation.set(0, heading, 0, 'YXZ');
+    lastRise=acceleration=drive=steerInput=0;
     riderMotion?.update();
     ocean.resetWake();
     spray.reset();
@@ -341,13 +345,13 @@ async function start() {
     traffic.reset();
     traffic.update({enabled: true, time, position: craft.position, heading});
     forward.set(Math.sin(heading), 0, Math.cos(heading));
-    orbitCamera.position.copy(forward).applyAxisAngle(up, surfing ? -.61 : .22).multiplyScalar(surfing ? -3.9 : -6.05).add(craft.position);
-    orbitCamera.position.y = surfing ? 1.87 : 2.72;
+    orbitCamera.position.copy(forward).applyAxisAngle(up, surfing ? -.94 : .22).multiplyScalar(surfing ? -2.8 : -6.05).add(craft.position);
+    orbitCamera.position.y = surfing ? 1.08 : 2.72;
     if (requestedView === 'helm') {
       orbitCamera.position.set(.94, 1.68, -.56).applyAxisAngle(up, heading).add(craft.position);
     }
     orbit.target.copy(craft.position);
-    orbit.target.y += .73;
+    orbit.target.y += surfing ? .19 : .73;
     orbit.update();
     reflectionDirty = true;
     reflectionTime = -Infinity;
@@ -415,12 +419,17 @@ async function start() {
     const accelerating = previewing || pressed('throttle');
     const braking = pressed('brake');
     const steer = Number(pressed('left')) - Number(pressed('right'));
-    const maxSpeed = surfing ? 11.5 : 16.5 - 8 * foil;
+    steerInput=steer;
+    const maxSpeed = surfing ? boardSpeedLimit : 16.5 - 8 * foil;
     const previousSpeed=speed;
-    const thrust = braking ? (surfing ? -5 : -8.5) : accelerating ? (surfing ? 3.95 : 4.9) : 0;
+    // Give the rider time to plant both feet before the foil starts to lift.
+    const power=surfing ? THREE.MathUtils.lerp(1.95,boardPeakThrust,smoothstep(speed,3.75,6.3)) : 4.9;
+    const thrust = braking ? (surfing ? -5 : -8.5) : accelerating ? power : 0;
     speed = clamp(speed + (thrust - speed * (accelerating ? .25 : .33)) * dt, 0, maxSpeed);
     battery = Math.max(0, battery - dt * (.008 + .094 * (speed / 16.5) ** 1.5));
     acceleration=(speed-previousSpeed)/Math.max(dt,.001);
+    // At the speed cap, the motor only needs to counter drag.
+    drive=thrust>0 ? clamp(acceleration+.25*previousSpeed,0,thrust) : 0;
     turnRate = surfing
       ? damp(turnRate,steer*smoothstep(speed,.2,5.6)*(.78-.021*speed),5.2,dt)
       : steer * smoothstep(speed, 0, 10) * (.48 + .28 * foil);
@@ -471,7 +480,9 @@ async function start() {
     updateFoil(dt);
     if (ride) {
       sampleOcean(craft.position.x, craft.position.z, time, wave, ocean.waveScale);
-      const lift = surfing ? .46*smoothstep(speed,3.2,8.3) : .61 * smoothstep(speed, 4.4, 11.3) * (1 - foil);
+      if(surfing)riderMotion.update({speed,dt,turnRate,roll:craft.rotation.z,
+        accel:acceleration,time,pitch:craft.rotation.x,steer:steerInput});
+      const lift = surfing ? .46*riderMotion.ready*smoothstep(speed,4.65,8.3) : .61 * smoothstep(speed, 4.4, 11.3) * (1 - foil);
       craft.position.y = damp(craft.position.y, wave.height - waterline + lift, 7, dt);
       const lateralSlope = wave.slopeX * Math.cos(heading) - wave.slopeZ * Math.sin(heading);
       const longSlope = wave.slopeX * Math.sin(heading) + wave.slopeZ * Math.cos(heading);
@@ -491,8 +502,8 @@ async function start() {
         if (recovery.phase === 'grounded') groundedSeconds += dt;
         if (recovery.resetRequested || groundedSeconds > 2.1) resetRide();
       }
-      riderMotion?.update({lean:bank*.35,speed,dt,turnRate,bank,accel:acceleration,time,pitch:craft.rotation.x});
-      if(surfing) product.telemetry(speed,craft.rotation.z,battery);
+      if(!surfing)riderMotion?.update({lean:bank*.35,speed});
+      if(surfing) product.telemetry(speed,craft.rotation.z,battery,recovery.phase==='water'?drive:0);
       const wakeMovement = recovery.phase === 'water' || recovery.phase === 'capsizing';
       const hullContact = surfing ? .55*(1-smoothstep(lift,.02,.34)) : 1-smoothstep(lift,.06,.43);
       ocean.setWake(time, craft.position, wakeMovement ? speed : 0, heading, hullContact);
@@ -507,10 +518,18 @@ async function start() {
       sheets.update(time, waterContact);
       // Translate the orbit with the craft and preserve the viewer's chosen angle.
       followShift.copy(craft.position).sub(orbit.target);
-      followShift.y += .73;
+      const rise=surfing?riderMotion.rise:1;
+      followShift.y += .19+.54*rise;
       orbitCamera.position.add(followShift);
       orbit.target.add(followShift);
-      if (surfing) orbitCamera.position.sub(orbit.target).applyAxisAngle(up,turnRate*dt).add(orbit.target);
+      if(surfing){
+        // Ease the chase framing up with the rider, preserving manual orbit.
+        orbitCamera.position.sub(orbit.target)
+          .multiplyScalar((2.8+1.1*rise)/(2.8+1.1*lastRise))
+          .applyAxisAngle(up,turnRate*dt+.33*(rise-lastRise))
+          .add(orbit.target);
+        lastRise=rise;
+      }
       if (camera === helmCamera) updateHelmCamera();
     }
     orbit.update();

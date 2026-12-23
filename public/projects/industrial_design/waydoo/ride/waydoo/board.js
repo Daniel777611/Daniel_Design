@@ -2,7 +2,8 @@ import * as T from 'three';
 
 const vec = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
 const {clamp,damp,smoothstep} = T.MathUtils;
-const up=vec(0,1,0), across=vec(1,0,0), longitudinal=vec(0,0,1);
+const up=vec(0,1,0), down=vec(0,-1,0), across=vec(1,0,0);
+export const boardSpeedLimit=11.5, boardPeakThrust=3.95;
 const deck = {
   // Center the standing area at the origin. The CAD files face -Z, Ride faces +Z.
   master:[0,1.066,-.09], coral:[0,1.066,-.09],
@@ -10,44 +11,84 @@ const deck = {
 };
 const models = name => new URL('../assets/waydoo/boards/'+name+'.glb',import.meta.url).href;
 
-export async function loadBoard(loader,key) {
+export async function loadBoard(loader,key,instrument) {
   const [{scene:board},{scene:remote},lcd,print]=await Promise.all([
     loader.loadAsync(models(key)),loader.loadAsync(models('remote')),
     new T.TextureLoader().loadAsync(new URL('../../display.png',import.meta.url).href),
     new T.TextureLoader().loadAsync(new URL('../../'+(key==='pro'?'pro-plan':key+'-deck')+'.webp',import.meta.url).href)
   ]);
-  // Keep the original faceplate and redraw its telemetry only on value changes.
+  // A single LCD drives both the rider's physical remote and the enlarged HUD.
   const screen=document.createElement('canvas');
-  screen.width=screen.height=240;
+  screen.width=screen.height=480;
+  screen.setAttribute('role','img');
+  instrument.append(screen);
   const ctx=screen.getContext('2d');
+  ctx.scale(2,2);
   const display=new T.CanvasTexture(screen);
   display.colorSpace=T.SRGBColorSpace;
   display.anisotropy=4;
   let lastReading='';
-  const telemetry=(speed,bank,charge)=>{
-    const kmh=Math.round(speed*3.6),degrees=Math.round(Math.abs(bank)*180/Math.PI);
+  const telemetry=(speed,bank,charge,drive)=>{
+    const kmh=Math.round(speed*3.6);
+    const tilt=Math.round(bank*180/Math.PI);
     const percent=Math.round(charge);
-    const reading=[kmh,degrees,percent].join('/');
+    // Estimate propulsive power (F·v) for a simulated 100 kg rider + board.
+    // Map the same load to the remote's 24-step gauge, including zero on coast.
+    const watts=Math.round(100*drive*speed/10)*10;
+    const level=clamp(Math.round(24*watts/(100*boardPeakThrust*boardSpeedLimit)),0,24);
+    const reading=[kmh,tilt,percent,level,watts].join('/');
     if(reading===lastReading)return;
     lastReading=reading;
+    screen.setAttribute('aria-label',
+      'Waydoo remote · '+kmh+' km/h, battery '+percent+'%, level '+level+' of 24, tilt '+Math.abs(tilt)+'°, simulated power '+watts+' W');
+
+    // Reuse the original status strip, separators and faceplate. The red
+    // notification count and factory sample digits are not ride data.
     ctx.drawImage(lcd.image,0,0,240,240);
     ctx.fillStyle='#f8f8f8';
-    ctx.fillRect(10,62,85,87);
-    ctx.fillRect(46,179,52,39);
-    ctx.fillRect(136,176,96,44);
+    ctx.fillRect(202,4,36,32);
+    ctx.fillRect(2,51,140,108);
+    ctx.fillRect(2,164,236,70);
+    ctx.fillStyle='#f1f1f1';
+    ctx.fillRect(148,65,81,85);
     ctx.fillStyle='#191b1d';
-    ctx.font='600 78px Arial';ctx.textAlign='right';
-    ctx.fillText(String(kmh),93,136,82);
-    ctx.font='500 28px Arial';
-    ctx.fillText(degrees+'°',91,209,45);
-    ctx.font='500 23px Arial';
-    ctx.fillText('RIDE',218,208);
-    ctx.fillStyle='#13b055';ctx.fillRect(160,72,58,26);
-    ctx.fillStyle='white';ctx.textAlign='center';ctx.font='600 26px Arial';
-    ctx.fillText(String(percent),189,95,54);
+    ctx.textAlign='right';
+    ctx.font='600 80px Arial';
+    ctx.fillText(String(kmh),93,136,83);
+    ctx.font='600 20px Arial';
+    ctx.fillText('km/h',142,136,46);
+
+    ctx.fillStyle=percent>15?'#12ac50':'#cc441b';
+    ctx.beginPath();
+    ctx.roundRect(147,68,82,34,17);
+    ctx.fill();
+    ctx.fillStyle='white';
+    ctx.textAlign='center';
+    ctx.font='600 27px Arial';
+    ctx.fillText(percent+'%',188,94,70);
+    ctx.fillStyle='#222427';
+    ctx.textAlign='right';
+    ctx.font='600 30px Arial';
+    ctx.fillText(String(level),189,138,38);
+    ctx.font='600 20px Arial';
+    ctx.fillText('/24',221,138,32);
+
+    // A moving line shows the direction of the bank about the neutral deck.
+    ctx.strokeStyle='#63666a';
+    ctx.beginPath();ctx.moveTo(12,199);ctx.lineTo(51,199);ctx.lineWidth=1.6;ctx.stroke();
+    ctx.save();ctx.translate(31.5,199);ctx.rotate(-bank);
+    ctx.strokeStyle='#222427';
+    ctx.beginPath();ctx.moveTo(-19,0);ctx.lineTo(19,0);ctx.lineWidth=4;ctx.stroke();ctx.restore();
+    ctx.font='600 29px Arial';
+    ctx.textAlign='left';
+    ctx.fillText(Math.abs(tilt)+'°',56,209,47);
+    ctx.textAlign='right';
+    ctx.fillText(String(watts),201,209,78);
+    ctx.font='600 21px Arial';
+    ctx.fillText('W',225,209);
     display.needsUpdate=true;
   };
-  telemetry(0,0,100);
+  telemetry(0,0,100,0);
   print.colorSpace=T.SRGBColorSpace;
   print.anisotropy=4;
   const model=new T.Group();
@@ -230,44 +271,105 @@ export function createSurfer(remote,key){
       for(let i=0;i<4;i++)oval(hand,rubber,(i-1.5)*.016,-.069,0,.009,.044-i*.003,.011).rotation.z=(i-1.5)*.1;
       oval(hand,rubber,.035,-.017,.011,.013,.037,.012).rotation.z=.51;
     }
-    return {s,hand,ankle:feet.position.clone().addScaledVector(up,.079),
+    return {s,hand,feet,footprint:feet.position.clone().addScaledVector(up,.079),
       leg:suit(rider,suitMat,legs),arm:suit(rider,suitMat,arms)};
   });
   // The first person camera sees the forward glove, controller and board.
   for(const {hand} of limbs) hand.traverse(o=>o.layers.set(0));
-  let lean=0,flex=0,load=0;
-  function update({dt=0,speed=0,turnRate=0,bank=0,accel=0,time=0,pitch=0}={}){
-    if(!dt)lean=flex=load=0;
-    const flow=smoothstep(speed,0,9);
-    // Lateral acceleration sets the balance angle. The deck already supplies
-    // part of that angle. Offset the hips only by the residual, with lag.
-    const carve=clamp(Math.atan2(speed*turnRate,9.81)+bank,-.26,.26);
-    lean=damp(lean,carve,6.8,dt);
-    load=damp(load,clamp(accel/5,-1,1),4.2,dt);
-    flex=damp(flex,Math.abs(lean)*.43+Math.abs(load)*.032+Math.abs(pitch)*.22,7,dt);
-    const hip=vec(-.094+lean*.67,.838-.038*flow-flex+.006*Math.sin(2.2*time),-.046+.026*flow-.037*load);
+  // Progress follows board speed, with separate thresholds on the way down.
+  // A fast tap cannot skip the support, knee, lunge or squat contacts.
+  const upAt=[1,1.65,2.65,3.28,3.8], downAt=[.45,1.12,1.82,2.43,2.94];
+  let stage=0,phase=0,lean=0,flex=0,load=0,look=0,twist=0;
+  const mix=T.MathUtils.lerp;
+  const step=(start,end)=>smoothstep(phase,start,end);
+  function update({dt=0,speed=0,turnRate=0,roll=0,accel=0,time=0,pitch=0,steer=0}={}){
+    if(!dt)stage=phase=lean=flex=load=look=twist=0;
+    while(stage<5 && speed>=upAt[stage])stage++;
+    while(stage>0 && speed<downAt[stage-1])stage--;
+    phase+=clamp(stage-phase,-dt*2.85,dt*2.04);
+    const press=step(0,1.11), knees=step(.88,2.04), lunge=step(2,3.15);
+    const plant=step(3.05,4.04), stand=step(3.85,5), feetDown=step(2.6,4.1);
+    const flow=smoothstep(speed,4.2,9);
+    const entry=steer*smoothstep(speed,.4,4.4);
+    // Gaze leads the turn. Shoulders follow, while hip movement compensates
+    // for the portion of lateral acceleration already supported by deck roll.
+    look=damp(look,entry,11,dt);
+    twist=damp(twist,look,5.1,dt);
+    const balance=Math.atan2(speed*turnRate,9.81);
+    lean=damp(lean,clamp(balance+roll,-.25,.25),5.6,dt);
+    load=damp(load,clamp(accel/4,-1,1),4.6,dt);
+    const compress=Math.abs(balance)*.167+Math.abs(load)*.036+Math.min(.055,Math.abs(pitch)*.39);
+    flex=damp(flex,compress,6.4,dt);
+    const breath=Math.sin(time*2.35)*.004;
+    const yaw=.34*lunge+.83*plant+.13*twist*feetDown;
+    const rearLoad=.03*smoothstep(Math.abs(balance),.14,.55);
+    const hip=vec(
+      -.08*feetDown+lean*(.15+.53*stand)-.017*Math.max(0,-twist)*stand,
+      .106+.167*press+.235*knees-.026*lunge+.101*plant+stand*(.245-.028*flow-flex)+breath*.6,
+      -.08-.026*knees+.031*lunge+.063*plant+stand*(.035*load-rearLoad-.015*flow)
+    );
     torso.position.copy(hip);
-    torso.rotation.set(.17+.12*flow+.24*flex,.96-.53*lean,-.65*lean,'ZXY');
-    head.position.set(0,.666,.04).applyQuaternion(torso.quaternion).add(hip);
-    head.rotation.set(.09+.1*flow,.1+lean*1.55,-.72*lean,'YXZ');
-    eye.copy(head.position).add(vec(.003,.015,.092).applyQuaternion(head.quaternion));
-    for(const {s,leg,arm,hand,ankle} of limbs){
-      const joint=hip.clone().add(vec(-s*.016,0,s*.088));
-      const knee=hinge(joint,ankle,vec(1,0,s*.47+lean*.3),.446,.423);
-      leg(joint,knee,ankle,longitudinal);
+    const forwardBend=1.492-.5*press-.54*knees+.196*lunge+.092*plant
+      -stand*(.518-.6*flex+.33*pitch)-breath;
+    const chestYaw=.32*lunge+.61*plant+twist*(.08+.28*feetDown);
+    torso.rotation.set(forwardBend,chestYaw,-lean*(.33+.37*stand),'ZXY');
+    head.position.set(0,.666,.031).applyQuaternion(torso.quaternion).add(hip);
+    head.position.y+=.118*(1-press);
+    head.rotation.set(.47-.28*press-.08*knees+.07*flow,
+      .07*feetDown+look*(.16+.41*feetDown),-.48*roll-.42*lean,'YXZ');
+    eye.copy(head.position).add(vec(0,.017,.097).applyQuaternion(head.quaternion));
+
+    for(const {s,feet,footprint,leg,arm,hand} of limbs){
+      const lead=s===1;
+      const joint=hip.clone().add(vec(-s*.092*Math.cos(yaw),0,s*.092*Math.sin(yaw)));
+      const swing=lead ? step(2,3.04) : step(3.04,4.02);
+      const pivot=lead ? step(2.31,3.09) : step(3.12,4.08);
+      const push=Math.sin(Math.PI*swing);
+      const kneeRest=.074-.006*step(1.06,1.84);
+      // Slide each knee under the hip. Preserve thigh length while the
+      // shins trail over the tail, then arc the boot clear of the deck.
+      const run=Math.sqrt(Math.max(0,.446**2-(Math.min(.445,joint.y-kneeRest))**2));
+      const kneeTrack=joint.z-run-(lead?0:.023)*Math.sin(knees*Math.PI);
+      const ankle=vec(-s*.108,.017+.035*knees,kneeTrack-.422).lerp(footprint,swing);
+      ankle.y+=push*(lead?.184:.168);
+      ankle.x-=s*push*(lead?.161:.077);
+      feet.rotation.set(mix(2.24+.86*knees,0,swing),pivot*(lead?.96:1.69),.11*push*s,'YXZ');
+      feet.position.copy(ankle).sub(vec(0,.079,0).applyQuaternion(feet.quaternion));
+      const kneePole=vec(0,0,1).lerp(vec(1+.32*twist,0,s*.49+.16*twist),pivot);
+      kneePole.x-=s*push*.52;
+      const knee=hinge(joint,ankle,kneePole,.446,.423);
+      leg(joint,knee,ankle,vec(Math.cos(yaw),0,-Math.sin(yaw)));
+
       const shoulder=vec(-s*.187,.47,0).applyQuaternion(torso.quaternion).add(hip);
-      const grip=s===1;
-      const wrist=shoulder.clone().add(grip
-        ? vec(.256+lean*.35,-.214+.109*flow+.105*lean,.36-.081*lean)
-        : vec(.31-.58*lean,-.36+.19*flow-.26*lean,-.342-.126*flow));
-      const reach=wrist.clone().sub(shoulder).clampLength(.24,.574);
+      const release=lead ? step(1.1,1.92) : step(1.18,2);
+      const wrist=vec(-s*.244,lead?.094:.056,(lead?.389:.397)+(lead?.132:.053)*press);
+      const target=lead
+        ? vec(.258*feetDown+.13*lean-.083*(1-feetDown),-.234+.107*stand+.06*twist,.375-.09*twist)
+        : vec(.193+.078*plant-.086*twist,-.342+.145*stand-.052*twist,.19-.571*plant-.11*flow+.061*twist);
+      target.applyAxisAngle(up,twist*(lead?.22:-.26)).add(shoulder);
+      wrist.lerp(target,release);
+      const reach=wrist.clone().sub(shoulder).clampLength(.09,.577);
       wrist.copy(shoulder).add(reach);
-      const elbow=hinge(shoulder,wrist,vec(.64,-1,-s*.09),.304,.28);
+      const pole=vec(-s*.28,-.28,-1).lerp(
+        lead ? vec(-.31,-1,-.12) : vec(.87,-.36,-.36),release);
+      const elbow=hinge(shoulder,wrist,pole,.304,.28);
       arm(shoulder,elbow,wrist,across);
-      hand.position.copy(wrist).add(grip?vec(.015,.008,.029):vec(.009,-.027,-.015));
-      hand.rotation.set(grip?-.58:.98,grip?.08+lean:.5,grip?-.15+lean:-.62+lean);
+      if(lead){
+        hand.position.copy(wrist).add(vec(.015,.008,.029));
+        hand.rotation.set(-.29-.29*release,.08+lean,-.15+lean);
+      }else{
+        // Keep the free wrist aligned with the forearm after the palm lifts.
+        const fingers=wrist.clone().sub(elbow).normalize().lerp(down,.24).normalize();
+        const line=vec(0,-.08,1).lerp(fingers,release).normalize();
+        hand.quaternion.setFromUnitVectors(down,line);
+        hand.position.copy(wrist).addScaledVector(line,.033);
+      }
     }
   }
   update();
-  return {rider,eye,update};
+  return {
+    rider,eye,update,
+    get rise(){return step(0,2)*.55+step(3,5)*.45},
+    get ready(){return step(4.36,5)}
+  };
 }
