@@ -68,7 +68,7 @@ export default function Showroom({ index }) {
           <a href="#details">Design details <span aria-hidden="true">↓</span></a>
         </div>
       </div>
-      <Viewer key={item.slug} item={item}/>
+      <div className={s.stage}><Viewer key={item.slug} item={item}/></div>
     </div>
     <nav className={s.collection} aria-label="Waydoo products">
       {products.map((p,i)=><Link href={base+'/'+p.slug} prefetch={false} key={p.slug} aria-current={index===i?'page':undefined}>

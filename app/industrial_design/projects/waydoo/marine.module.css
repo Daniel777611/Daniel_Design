@@ -27,7 +27,14 @@
 .actions a:hover{border-color:var(--accent)}
 .actions .ride{border:0;background:#f3f3f4;color:#111;border-radius:30px;padding:12px 18px}
 .actions .ride:hover{background:var(--accent);color:#111}
-.viewer {position:relative;display:grid;grid-template-rows:43px 1fr 44px; height:clamp(510px,calc(100svh - 282px),820px);min-width:0}
+.stage{height:clamp(510px,calc(100svh - 282px),820px);min-width:0}
+.viewer {position:relative;display:grid;grid-template-rows:43px 1fr 44px;height:100%;min-width:0}
+/* The sitewide perspective on every ancestor otherwise binds the fixed
+   viewer to the scrolling hero. Keep its original grid slot while open. */
+:global(html):has(.viewer.expanded),:global(body):has(.viewer.expanded),
+.page:has(.viewer.expanded),.hero:has(.viewer.expanded),.stage:has(.viewer.expanded){
+  -webkit-perspective:none;perspective:none;transform:none;animation:none;
+}
 .hero:has(.viewer.expanded){z-index:100}
 .viewer.expanded {position:fixed;z-index:50;inset:0;height:100dvh;padding:22px var(--pad);background:radial-gradient(ellipse at 50% 45%,#363c44,#14171b 54%,#08090b)}
 .toolbar,.controls {position:relative;z-index:2;gap:18px;justify-content:center;color:#d0d2d7;font-size:13px}
@@ -110,7 +117,7 @@
   .hero:before{background:radial-gradient(ellipse 76% 40% at 50% 51%,#464c55,#202330 63%,transparent)}
   .text{display:contents}.text h1{font-size:clamp(36px,7.6vw,55px);margin:12px 0 0}.text h1 br{display:none}.text h1 span:after{content:" "}
   .text p{grid-row:4;max-width:52ch;font-size:15px}.actions{grid-row:5;margin-top:14px}
-  .viewer{height:clamp(370px,72vw,520px);margin-block:18px 24px}
+  .stage{height:clamp(370px,72vw,520px);margin-block:18px 24px}
   .viewer.expanded{margin:0}.brand,.kicker{font-size:10px}
   .collection {grid-template-columns:repeat(4,1fr);gap:14px 6px}
   .collection img{height:70px}.collection a{padding-bottom:8px}
@@ -128,7 +135,7 @@
   .next{font-size:12px}.next strong{display:block;margin:3px 0}
 }
 @media(max-width:525px) {
-  .viewer{grid-template-rows:38px 1fr 39px;height:clamp(365px,94vw,435px)}
+  .viewer{grid-template-rows:38px 1fr 39px}.stage{height:clamp(365px,94vw,435px)}
   .controls,.toolbar{font-size:12px;gap:8px}.switcher button,.switcher a{padding:5px 9px;gap:5px}
   .controls .hint{gap:3px;font-size:11px}.hint svg{display:none}
   .controls>button{padding:8px 10px}.tools button{min-width:26px;height:28px}
