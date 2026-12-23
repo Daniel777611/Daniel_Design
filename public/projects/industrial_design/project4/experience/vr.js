@@ -1,0 +1,251 @@
+import * as T from 'three';
+
+// The immersive renderer uses the headset's projection matrices, not the
+// single-eye 50 mm camera or the desktop screen-space reflection buffers.
+export function immersiveKitchen({
+  renderer,
+  scene,
+  kitchen,
+  button,
+  say,
+  stations,
+  go,
+  activate,
+  getAction,
+  restore,
+  inside,
+  hitFeature,
+  interact,
+  clearRoute,
+}) {
+  const xr = renderer.xr;
+  const rig = new T.Group(),
+    eyes = new T.PerspectiveCamera(60, 1, 0.035, 36);
+  rig.add(eyes);
+  const panels = new T.Group();
+  rig.add(panels);
+  const ray = new T.Raycaster(),
+    forward = new T.Vector3(),
+    head = new T.Vector3();
+  const controllers = [],
+    buttons = [];
+  const desktopFinish = kitchen.floor.material;
+  const vrFinish = desktopFinish.clone();
+  let active = false,
+    targetPose = null,
+    lastLabel = '',
+    session;
+  function glassButton(x, y, width, label, select) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(width * 1200);
+    c.height = 130;
+    const ctx = c.getContext('2d'),
+      tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    const face = new T.Mesh(
+      new T.PlaneGeometry(width, 0.108),
+      new T.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        toneMapped: false,
+        depthWrite: false,
+        depthTest: false,
+      }),
+    );
+    face.renderOrder = 100;
+    face.position.set(x, y, 0);
+    panels.add(face);
+    face.userData.draw = (text, lit = false) => {
+      const W = c.width,
+        H = c.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.beginPath();
+      ctx.roundRect(4, 4, W - 8, H - 8, H / 2);
+      const tint = ctx.createLinearGradient(0, 0, 0, H);
+      tint.addColorStop(0, lit ? '#fff' : '#888888ec');
+      tint.addColorStop(0.38, lit ? '#ffffffed' : '#252525dd');
+      tint.addColorStop(1, lit ? '#d4d4d4ee' : '#393939cf');
+      ctx.fillStyle = tint;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffffbb';
+      ctx.stroke();
+      ctx.fillStyle = lit ? '#181818' : '#fff';
+      ctx.font = '500 41px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, W / 2, H / 2, W - 25);
+      tex.needsUpdate = true;
+    };
+    face.userData.draw(label);
+    face.userData.select = select;
+    buttons.push(face);
+    return face;
+  }
+  const primary = glassButton(0, 0.135, 0.54, 'Go to stock', activate);
+  const labels = ['Stock', 'Prep', 'Clean', 'Cook', 'Gather', 'Pantry'];
+  const keys = ['storage', 'work', 'wash', 'cook', 'dining', 'pantry'];
+  keys.forEach((k, i) => glassButton((i - 3) * 0.201, 0, 0.191, labels[i], () => go(k)));
+  glassButton(0.603, 0, 0.191, 'Exit VR', () => session?.end());
+  const endPoint = new T.Mesh(
+    new T.RingGeometry(0.055, 0.068, 36),
+    new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }),
+  );
+  endPoint.rotation.x = -Math.PI / 2;
+  endPoint.visible = false;
+  rig.add(endPoint);
+  function aim(controller) {
+    ray.setFromXRController(controller);
+    ray.far = 12;
+    const control = ray.intersectObjects(buttons, false).find((h) => h.object.visible);
+    if (control) return { distance: control.distance, select: control.object.userData.select };
+    const feature = hitFeature(ray, ray.ray.origin.z);
+    if (feature)
+      return {
+        select: () => {
+          clearRoute();
+          interact(feature);
+        },
+        distance: ray.intersectObjects(kitchen.pickables, true)[0]?.distance,
+      };
+    const hit = ray.intersectObject(kitchen.floor)[0];
+    if (!hit || inside(hit.point.x, hit.point.z)) return;
+    if (ray.intersectObject(kitchen.island, true).some((h) => h.distance < hit.distance - 0.04)) return;
+    return {
+      point: hit.point,
+      distance: hit.distance,
+      select: () => {
+        clearRoute();
+        eyes.getWorldPosition(head);
+        rig.position.x += hit.point.x - head.x;
+        rig.position.z += hit.point.z - head.z;
+        placeControls();
+      },
+    };
+  }
+  function placeControls() {
+    eyes.getWorldPosition(head);
+    eyes.getWorldDirection(forward);
+    const yaw = Math.atan2(-forward.x, -forward.z);
+    const center = head
+      .clone()
+      .add(new T.Vector3(0, -0.675, -1.28).applyAxisAngle(new T.Vector3(0, 1, 0), yaw));
+    panels.position.copy(rig.worldToLocal(center));
+    panels.rotation.set(-0.44, yaw - rig.rotation.y, 0, 'YXZ');
+    rig.updateMatrixWorld(true);
+  }
+  function connect() {
+    for (let i = 0; i < 2; i++) {
+      const controller = xr.getController(i);
+      const laser = new T.Line(
+        new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -1)]),
+        new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78, depthTest: false }),
+      );
+      laser.renderOrder = 101;
+      controller.add(laser);
+      rig.add(controller);
+      controller.addEventListener('select', () => {
+        if (active) aim(controller)?.select();
+      });
+      controller.addEventListener('squeeze', () => {
+        if (active) placeControls();
+      });
+      controllers.push({ controller, laser });
+    }
+  }
+  function visit(key) {
+    const station = stations[key];
+    targetPose = station
+      ? { x: station.position.x, z: station.position.z, look: station.look }
+      : { x: -2.46, z: -3.25, look: new T.Vector3(0, 1, 0) };
+    for (let i = 0; i < keys.length; i++) buttons[i + 1].userData.draw(labels[i], keys[i] === key);
+  }
+  function draw(frame) {
+    if (targetPose) {
+      const pose = frame.getViewerPose(xr.getReferenceSpace());
+      if (pose) {
+        const { position: p, orientation: q } = pose.transform;
+        forward.set(0, 0, -1).applyQuaternion(q);
+        const { x, z, look } = targetPose;
+        rig.rotation.y = Math.atan2(x - look.x, z - look.z) - Math.atan2(-forward.x, -forward.z);
+        const offset = new T.Vector3(p.x, 0, p.z).applyQuaternion(rig.quaternion);
+        rig.position.set(x - offset.x, 0, z - offset.z);
+        eyes.position.copy(p);
+        eyes.quaternion.copy(q);
+        rig.updateMatrixWorld(true);
+        placeControls();
+        targetPose = null;
+      }
+    }
+    const label = getAction();
+    if (label !== lastLabel) {
+      primary.visible = !!label;
+      primary.userData.draw(label, true);
+      lastLabel = label;
+    }
+    endPoint.visible = false;
+    for (const { controller, laser } of controllers) {
+      if (!controller.visible) continue;
+      const hit = aim(controller);
+      laser.scale.z = hit?.distance || 0.87;
+      if (hit?.point) {
+        endPoint.visible = true;
+        endPoint.position.copy(rig.worldToLocal(hit.point.clone()));
+        endPoint.position.y = 0.008;
+      }
+    }
+    renderer.render(scene, eyes);
+  }
+  function leave() {
+    active = false;
+    session = null;
+    scene.remove(rig);
+    kitchen.floor.material = desktopFinish;
+    xr.enabled = false;
+    button.disabled = false;
+    restore();
+  }
+  async function check() {
+    if (!navigator.xr || !window.isSecureContext) return;
+    try {
+      button.hidden = !(await navigator.xr.isSessionSupported('immersive-vr'));
+    } catch {
+      button.hidden = true;
+    }
+    document.getElementById('vr-help').hidden = button.hidden;
+  }
+  check();
+  navigator.xr?.addEventListener('devicechange', check);
+  xr.addEventListener('sessionend', leave);
+  button.onclick = async () => {
+    if (active || button.disabled) return;
+    button.disabled = true;
+    try {
+      session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
+      if (!controllers.length) connect();
+      xr.enabled = true;
+      xr.setReferenceSpaceType('local-floor');
+      xr.setFramebufferScaleFactor(0.9);
+      await xr.setSession(session);
+      scene.add(rig);
+      kitchen.floor.material = vrFinish;
+      clearRoute();
+      active = true;
+      visit();
+    } catch (error) {
+      if (session) await session.end().catch(() => {});
+      if (!xr.isPresenting) leave();
+      say('VR did not start. Check headset permissions or continue here.');
+    }
+  };
+  return {
+    draw,
+    visit,
+    get active() {
+      return active;
+    },
+    get z() {
+      return rig.position.z;
+    },
+  };
+}

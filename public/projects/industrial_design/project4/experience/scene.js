@@ -1,3 +1,4 @@
+import { furnish, porcelainMaps } from './interior.js?v=3';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
 import * as T from 'three';
@@ -151,11 +152,15 @@ export async function buildKitchen() {
     island = group(world, 'FridgeIsland'),
     room = group(world, 'Kitchen interior');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [{ scene: cad }, stone, timber] = await Promise.all([
+  const [{ scene: cad }, stone, walnut, garden] = await Promise.all([
     loader.loadAsync('./island.glb'),
     surfaces('calacatta'),
-    surfaces('timber'),
+    textureLoader.loadAsync('./walnut.webp'),
+    textureLoader.loadAsync('./garden.webp'),
   ]);
+  walnut.colorSpace = garden.colorSpace = T.SRGBColorSpace;
+  walnut.wrapS = walnut.wrapT = T.RepeatWrapping;
+  walnut.anisotropy = 8;
   const marble = material(0xfffcf6, 0.29, 0.02, { ...stone, normalScale: new T.Vector2(0.12, 0.12) });
   const front = material(0x656974, 0.235, 0.51),
     trim = material(0xc7cdd5, 0.22, 0.91),
@@ -286,6 +291,10 @@ export async function buildKitchen() {
         kind,
       ),
     );
+    // A tray or an item on it can also close the upper fridge.
+    rack.traverse((m) => {
+      if (m.isMesh) m.userData.smallBay = i;
+    });
     const base = [0.704, 0.721, 0.637][i];
     if (i === 2) box(carriage, palette.lining, 0.36, 0.016, 0.72, x, base - 0.009, 0);
     const goods = group(carriage, 'Groceries', x, base, 0);
@@ -390,6 +399,43 @@ export async function buildKitchen() {
     'position.z',
     0.235,
   );
+  // Plumbing and storage remain behind the original pair of hinged sink doors.
+  const supplies = group(island, 'Sink storage');
+  const soap = material(0x987354, 0.36),
+    cloth = material(0xbac4c2, 0.89);
+  box(supplies, palette.lining, 0.695, 0.018, 0.505, -0.456, 0.107, 0.051);
+  box(supplies, palette.lining, 0.672, 0.082, 0.012, -0.456, 0.154, 0.277);
+  rod(supplies, trim, [-0.457, 0.711, 0.115], [-0.457, 0.428, 0.115], 0.031);
+  rod(supplies, trim, [-0.457, 0.428, 0.115], [-0.457, 0.428, -0.204], 0.031);
+  for (let j = 0; j < 3; j++) {
+    const x = -0.721 + j * 0.126,
+      h = [0.224, 0.17, 0.211][j];
+    mesh(supplies, new T.CylinderGeometry(0.046, 0.049, h, 24), j ? soap : palette.porcelain, [
+      x,
+      0.118 + h * 0.5,
+      0.169,
+    ]);
+    mesh(supplies, new T.CylinderGeometry(0.021, 0.046, 0.038, 24), j ? soap : palette.porcelain, [
+      x,
+      0.134 + h,
+      0.169,
+    ]);
+    mesh(supplies, new T.CylinderGeometry(0.018, 0.018, 0.047, 24), dark, [x, 0.17 + h, 0.169]);
+    box(supplies, dark, 0.055, 0.013, 0.016, x + 0.012, 0.193 + h, 0.17);
+    box(supplies, palette.lining, 0.043, 0.057, 0.004, x, 0.13 + h * 0.52, 0.217);
+  }
+  for (let i = 0; i < 4; i++)
+    box(
+      supplies,
+      i % 2 ? cloth : palette.lining,
+      0.23,
+      0.037,
+      0.227,
+      -0.266,
+      0.135 + i * 0.037,
+      0.136,
+      0.012,
+    );
   const dish = group(island, 'Sliding dishwasher');
   dish.add(parts.Dish);
   box(dish, palette.steel, 0.6, 0.025, 0.52, -1.194, 0.254, 0.09);
@@ -400,7 +446,12 @@ export async function buildKitchen() {
       0.12,
     ]);
     plate.rotation.z = 1.36;
+    for (const z of [0.035, 0.205]) {
+      const x = -1.194 + (i - 3) * 0.076 - 0.024;
+      rod(dish, palette.steel, [x, 0.269, z], [x - 0.025, 0.429, z], 0.004);
+    }
   }
+  for (const z of [0.035, 0.205]) rod(dish, trim, [-1.469, 0.323, z], [-0.919, 0.323, z], 0.004);
   toggle(
     dish,
     'dishwasher',
@@ -409,8 +460,8 @@ export async function buildKitchen() {
     'position.z',
     0.51,
   );
-  const wood = timber.map.clone();
-  wood.repeat.set(0.031, 0.13);
+  const wood = walnut.clone();
+  wood.repeat.set(0.37, 0.49);
   wood.offset.set(0.238, 0.28);
   const oak = material(0xffe7cd, 0.42, 0, { map: wood }),
     chairMetal = material(0x33332f, 0.38, 0.65);
@@ -443,24 +494,25 @@ export async function buildKitchen() {
   }
   for (const x of [-1.6, -0.996]) {
     const chair = group(room, 'Dining stool', x, 0, -1.065);
-    mesh(chair, new T.CylinderGeometry(0.176, 0.13, 0.049, 40), oak, [0, 0.64, 0]);
+    mesh(chair, new T.CylinderGeometry(0.192, 0.161, 0.052, 48), oak, [0, 0.64, 0]);
+    box(chair, oak, 0.324, 0.094, 0.031, 0, 0.79, -0.156, 0.026).rotation.x = -0.085;
+    for (const s of [-1, 1]) rod(chair, oak, [s * 0.127, 0.62, -0.127], [s * 0.127, 0.81, -0.152], 0.015);
     for (const s of [-1, 1])
       for (const t of [-1, 1])
-        rod(chair, chairMetal, [s * 0.088, 0.63, t * 0.088], [s * 0.15, 0.02, t * 0.15], 0.013);
+        rod(chair, chairMetal, [s * 0.088, 0.63, t * 0.088], [s * 0.15, 0, t * 0.15], 0.016);
     for (const s of [-1, 1])
       rod(chair, chairMetal, [s * 0.13, 0.222, -0.13], [s * 0.13, 0.222, 0.13], 0.008);
     rod(chair, chairMetal, [-0.13, 0.222, -0.13], [0.13, 0.222, -0.13], 0.008);
     volumes.push({ minX: x - 0.2, maxX: x + 0.2, minZ: -1.28, maxZ: -0.85 });
   }
-  // Window light, soft contact shadows and a quiet, warm interior.
-  // Keep the physical scale of the timber grain on all sides of the room.
-  const floorMaterial = material(0xbeaca2, 0.49, 0, { ...timber, normalScale: new T.Vector2(0.32, 0.32) });
-  const floor = mesh(room, new T.PlaneGeometry(15.6, 11.6), floorMaterial, [-2.05, -0.002, 0]);
+
+  const floorMaterial = material(0xeef6ff, 0.3, 0.015, porcelainMaps());
+  const floor = mesh(room, new T.PlaneGeometry(15.6, 13.5), floorMaterial, [-2.05, -0.002, -1.85]);
   floor.rotation.x = -Math.PI / 2;
   floor.castShadow = false;
   const floorUV = floor.geometry.attributes.uv;
   for (let i = 0; i < floorUV.count; i++)
-    floorUV.setXY(i, (floorUV.getX(i) * 15.6) / 3.45, (floorUV.getY(i) * 11.6) / 3.45);
+    floorUV.setXY(i, (floorUV.getX(i) * 15.6 - 0.48) / 0.9, floorUV.getY(i) * 15);
   const shadows = group(room, 'Occlusion');
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -493,96 +545,30 @@ export async function buildKitchen() {
   }
   contact(0.86, 0.916, 0.095, 0.69, 0.46, 0.31);
   contact(-0.458, 0.916, -0.24, 0.23, 0.23, 0.28);
-  for (const x of [-9.66, 5.46]) {
-    box(room, cream, 0.12, 3.42, 11.5, x, 1.71, 0, 0).castShadow = false;
-    box(room, cream, 0.046, 0.135, 11.5, x - Math.sign(x) * 0.076, 0.0675, 0);
-    contact(x - Math.sign(x) * 0.1, 0.001, 0, 0.89, 16, 0.24);
-  }
-  box(room, ceiling, 15.45, 0.1, 11.6, -2.1, 3.47, 0, 0).castShadow = false;
-  // Recess each pane behind a pale reveal. HDR daylight is also sampled
-  // by the room probe so it can travel across the brushed metal and glass.
-  const skyCanvas = document.createElement('canvas');
-  skyCanvas.width = 2048;
-  skyCanvas.height = 512;
-  const ctx = skyCanvas.getContext('2d'),
-    skyColor = ctx.createLinearGradient(0, 0, 0, 512);
-  skyColor.addColorStop(0, '#bbe0f8');
-  skyColor.addColorStop(0.64, '#fff7da');
-  skyColor.addColorStop(1, '#c7d1a7');
-  ctx.fillStyle = skyColor;
-  ctx.fillRect(0, 0, 2048, 512);
+
+  const stove = furnish({
+    target,
+    room,
+    toggle,
+    box,
+    material,
+    mesh,
+    rod,
+    ball,
+    group,
+    V,
+    contact,
+    cream,
+    ceiling,
+    oak,
+    trim,
+    volumes,
+    walnut,
+    garden,
+    stone,
+  });
   let seed = 27;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  ctx.filter = 'blur(9px)';
-  for (let i = 0; i < 75; i++) {
-    const x = rand() * 2048,
-      y = 358 + 84 * Math.cos(i * 1.25) + 48 * Math.cos(x * 0.019),
-      radius = 36 + rand() * 76;
-    ctx.fillStyle = ['#919772ad', '#c7ce9e84', '#7883678a', '#f8f5d877'][i % 4];
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.filter = 'blur(4px)';
-  for (let i = 0; i < 360; i++) {
-    const x = rand() * 2048,
-      y = 334 + 98 * rand() + 68 * Math.cos(x * 0.021);
-    ctx.fillStyle = ['#fffffa80', '#686e561c', '#fdffea51'][i % 3];
-    ctx.beginPath();
-    ctx.arc(x, y, 3 + rand() * 14, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const daylight = new T.CanvasTexture(skyCanvas);
-  daylight.colorSpace = T.SRGBColorSpace;
-  const frame = material(0xe6e0d6, 0.41, 0.15),
-    oakWall = material(0xb8a596, 0.5, 0, { map: timber.map });
-  const backsplash = material(0xe2ddd3, 0.65);
-  box(room, backsplash, 0.028, 1.02, 6.21, 5.36, 1.374, 0);
-  contact(4.955, 0.003, 0, 1.46, 9.2, 0.66);
-  for (const z of [-5.595, 5.595]) {
-    const s = -Math.sign(z);
-    box(room, cream, 15.25, 0.59, 0.21, -2.1, 0.295, z, 0);
-    box(room, cream, 15.25, 0.41, 0.21, -2.1, 3.215, z, 0);
-    box(room, cream, 2.01, 2.45, 0.21, -8.695, 1.8, z, 0);
-    box(room, cream, 1.01, 2.45, 0.21, 4.995, 1.8, z, 0);
-    for (const x of [-4.8, -1.6, 1.6]) box(room, cream, 0.62, 2.45, 0.21, x, 1.8, z, 0);
-    for (const x of [-6.4, -3.2, 0, 3.2]) {
-      const pane = daylight.clone();
-      pane.offset.x = (x + 7.7) / 13;
-      pane.repeat.x = 0.2;
-      const sky = new T.MeshBasicMaterial({ map: pane, color: new T.Color(3.6, 3.6, 3.6) });
-      box(room, sky, 2.74, 2.54, 0.012, x, 1.8, z - 0.124 * s, 0).castShadow = false;
-      box(room, frame, 2.75, 0.055, 0.345, x, 0.61, z + s * 0.067, 0.006);
-      for (const xx of [-1.27, -0.427, 0.427, 1.27]) box(room, frame, 0.041, 2.44, 0.09, x + xx, 1.8, z, 0);
-      for (const y of [0.647, 1.36, 2.17, 2.98]) box(room, frame, 2.59, 0.038, 0.085, x, y, z, 0);
-    }
-    box(room, frame, 15.05, 0.129, 0.042, -2.1, 0.065, z + s * 0.12, 0);
-    contact(-2.1, 0.001, z + s * 0.12, 21, 0.85, 0.36);
-  }
-  // Wall storage, open oak shelves and stoneware.
-  for (let i = 0; i < 9; i++) {
-    const z = -2.76 + i * 0.69;
-    box(room, oakWall, 0.66, 0.855, 0.684, 5.03, 0.44, z, 0.006);
-    box(room, trim, 0.03, 0.013, 0.414, 4.68, 0.75, z);
-    box(room, cream, 0.43, 0.71, 0.684, 5.17, 2.255, z, 0.006);
-  }
-  box(room, marble, 0.72, 0.028, 6.24, 5.04, 0.882, 0);
-  box(
-    room,
-    material(0xffedc4, 0.36, 0, { emissive: 0xffdfb3, emissiveIntensity: 2 }),
-    0.013,
-    0.012,
-    6.1,
-    5.035,
-    1.507,
-    0,
-  );
-  box(room, oakWall, 0.35, 0.042, 6.2, 5.16, 1.53, 0);
-  for (const z of [-2.2, -1.55, 1, 1.4, 1.78]) {
-    const h = 0.24 + Math.cos(z * 6) * 0.06;
-    mesh(room, new T.CylinderGeometry(0.074, 0.085, h, 36), cream, [5.1, 1.55 + h / 2, z]);
-    mesh(room, new T.CylinderGeometry(0.077, 0.077, 0.027, 36), oak, [5.1, 1.568 + h, z]);
-  }
   // An indoor tree catches daylight beside each window. Leaves share two
   // materials and curved blade geometry to avoid a draw call per leaf.
   const foliage = material(0x687843, 0.58, 0, { side: T.DoubleSide });
@@ -602,8 +588,8 @@ export async function buildKitchen() {
   const bark = material(0x59422a, 0.84);
   const porcelain = material(0xd3c8b6, 0.62);
   const soil = material(0x33241e, 0.99);
-  for (const x of [-4.68, 3.85]) {
-    const z = x < 0 ? -4.99 : 4.99;
+  for (const x of [-3.17, 4.795]) {
+    const z = x < 0 ? -4.84 : 2.24;
     volumes.push({ minX: x - 0.27, maxX: x + 0.27, minZ: z - 0.27, maxZ: z + 0.27 });
     mesh(room, new T.CylinderGeometry(0.257, 0.185, 0.46, 56), porcelain, [x, 0.23, z]);
     mesh(room, new T.CylinderGeometry(0.245, 0.245, 0.014, 56), soil, [x, 0.458, z]);
@@ -632,10 +618,10 @@ export async function buildKitchen() {
       }
     }
   }
-  const ambient = new T.HemisphereLight(0xf1f6ff, 0xb6b7c4, 0.63);
+  const ambient = new T.HemisphereLight(0xf8f8ff, 0xc9bfb6, 0.81);
   world.add(ambient);
-  const sun = new T.DirectionalLight(0xfff1de, 4.25);
-  sun.position.set(-4.53, 3.78, -10.6);
+  const sun = new T.DirectionalLight(0xfff4e5, 3.45);
+  sun.position.set(11.5, 4.48, -4.88);
   sun.target.position.set(0.55, 0, 1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -644,8 +630,16 @@ export async function buildKitchen() {
   sun.shadow.normalBias = 0.0045;
   sun.shadow.radius = 2.2;
   world.add(sun, sun.target);
-  const fill = new T.DirectionalLight(0xe9f3ff, 0.71);
-  fill.position.set(0.7, 3.2, 4);
+  const fill = new T.DirectionalLight(0xfff6ee, 0.39);
+  fill.position.set(-4, 5.2, -2);
+  for (const x of [-1.265, 0, 1.265]) {
+    const down = new T.PointLight(0xffd8a1, 0.44, 2.58, 2);
+    down.position.set(x, 1.95, 0);
+    world.add(down);
+  }
+  const cookLight = new T.PointLight(0xffdbaf, 1.01, 3.0, 2);
+  cookLight.position.set(-0.44, 1.64, 3.68);
+  world.add(cookLight);
   world.add(fill);
   volumes.push(
     { minX: -1.99, maxX: 1.99, minZ: -0.54, maxZ: 0.469 },
@@ -655,6 +649,10 @@ export async function buildKitchen() {
     world,
     volumes,
     targets,
+    pickables: [
+      island,
+      ...targets.filter((t) => t.id === 'pantry' || t.id === 'burner').map((t) => t.node),
+    ],
     island,
     shadows,
     floor,
@@ -663,12 +661,13 @@ export async function buildKitchen() {
       portion.visible = prepared;
       produce[1].visible = stocked && !prepared;
       runTap(time);
+      stove.tick(time);
     },
     get movingParts() {
       return actuators.some((a) => a.goal !== a.value);
     },
     get animating() {
-      return stream.visible || this.movingParts;
+      return stove.lit || stream.visible || this.movingParts;
     },
     get stocked() {
       return stocked;
@@ -678,6 +677,7 @@ export async function buildKitchen() {
     },
     transfer,
     reset() {
+      stove.reset();
       actuators.forEach((a) => (a.goal = 0));
       stream.visible = false;
       prepared = false;

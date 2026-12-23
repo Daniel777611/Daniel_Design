@@ -1,6 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import ProjectGallery from '../../ProjectGallery';
+import ResearchBoards from './ResearchBoards';
 import KitchenExperience from './KitchenExperience';
 import styles from './project3.module.css';
 import Link from 'next/link';
@@ -304,25 +305,7 @@ export default function Project3() {
 
            
 
-            {/* Image Gallery Section - click to open fullscreen viewer */}
-            <section className={styles.imageGallerySection}>
-                {images.map((image, index) => (
-                    <div
-                        key={index}
-                        className={styles.imageContainer}
-                        onClick={() => openImageModal(image, index)}
-                        ref={(el) => (imageRefs.current[index] = el)}
-                    >
-                        <Image
-                            src={image}
-                            alt={`Project Image ${index + 1}`}
-                            width={2560}
-                            height={1440}
-                            className={styles.projectImage}
-                        />
-                    </div>
-                ))}
-            </section>
+            <ResearchBoards images={images} openImageModal={openImageModal} imageRefs={imageRefs} />
 
             {/* Full-Screen Modal */}
             {selectedImage && (
@@ -335,7 +318,8 @@ export default function Project3() {
                     onMouseMove={handleImageNavMouseMove}
                     style={{ cursor: imageScale > 1 ? 'grab' : 'default' }}
                 >
-                    <button
+                    <button aria-label="Close original board" onClick={(event)=>{event.stopPropagation();closeModal()}} className={styles.exitViewer}>×</button>
+                    <button aria-label="Previous board" disabled={currentImageIndex===0}
                         className={`${styles.navArrow} ${styles.navArrowLeft}`}
                         style={{
                             opacity: showLeftImageNav ? 1 : 0,
@@ -360,7 +344,7 @@ export default function Project3() {
                     >
                         <Image
                             src={selectedImage}
-                            alt="Full Screen"
+                            alt={`Original board ${currentImageIndex+1} of ${images.length}`} unoptimized
                             width={2560}
                             height={1440}
                             className={styles.fullScreenImage}
@@ -369,7 +353,7 @@ export default function Project3() {
                             }}
                         />
                     </div>
-                    <button
+                    <button aria-label="Next board" disabled={currentImageIndex===images.length-1}
                         className={`${styles.navArrow} ${styles.navArrowRight}`}
                         style={{
                             opacity: showRightImageNav ? 1 : 0,

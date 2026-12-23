@@ -406,3 +406,18 @@
 .footerLink:hover {
     opacity: 0.7; /* Adds a hover effect */
 }
+.exitViewer {
+ position:absolute;right:16px;top:16px;z-index:1002;border:1px solid #fff8;color:white;background:#181818b0;backdrop-filter:blur(16px);width:42px;height:42px;border-radius:50%;cursor:pointer;font-size:26px;
+}
+.modal .navArrow:disabled {display:none}
+@media (pointer:coarse){
+ .modal .navArrow {opacity:1!important;pointer-events:auto!important;top:auto;bottom:16px;width:46px;height:46px;line-height:1;transform:none;font-size:32px}
+ .modal .navArrowLeft {left:15px}
+ .modal .navArrowRight {right:15px}
+}
+@media(max-width:560px){
+ .header{padding:16px 5%}
+ .title{margin:0;width:clamp(108px,35vw,145px);height:auto}
+ .navList{gap:12px;font-size:13px}
+ .navList li,.navList li:last-child{margin:0}
+}

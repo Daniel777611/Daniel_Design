@@ -10,7 +10,7 @@ function lightProbe(renderer, scene, kitchen) {
   renderer.shadowMap.needsUpdate = true;
   kitchen.island.visible = kitchen.shadows.visible = true;
   scene.environment = probe.texture;
-  scene.environmentIntensity = 0.86;
+  scene.environmentIntensity = 0.76;
   pmrem.dispose();
 }
 
@@ -28,7 +28,7 @@ function roomReflections(island) {
         `reflectVec = inverseTransformDirection( reflectVec, viewMatrix );
        vec3 eyeRay = (vec4(-vViewPosition,0.) * viewMatrix).xyz;
        vec3 position = cameraPosition + eyeRay;
-       vec3 bounds = mix(vec3(-9.60,0.,-5.60), vec3(5.40,3.42,5.60), step(vec3(0.),reflectVec));
+       vec3 bounds = mix(vec3(-9.60,0.,-5.60), vec3(5.40,3.42,4.3), step(vec3(0.),reflectVec));
        vec3 distanceToBox = (bounds-position) * sign(reflectVec) / max(abs(reflectVec),vec3(.00001));
        float t = min(min(distanceToBox.x,distanceToBox.y),distanceToBox.z);
        reflectVec=normalize(position + max(0.,t) * reflectVec - vec3(0.,1.18,0.));`,
@@ -83,7 +83,7 @@ function floorMirror(renderer, scene, camera, { floor, shadows }) {
     float grazing = 1. - saturate(dot(normal,normalize(vViewPosition)));
     reflectionUV += vec2(n.x,n.z)*.066;
     vec3 light = textureLod(floorView, reflectionUV, 1.15 + 5.0*roughnessFactor).rgb;
-    float reflectance = (.031+.43*pow(grazing,4.)) * (1.-.8*roughnessFactor);
+    float reflectance = (.04+.48*pow(grazing,4.)) * (1.-.8*roughnessFactor);
     outgoingLight = mix(outgoingLight - reflectedLight.indirectSpecular, light, reflectance);
     #include <opaque_fragment>`,
       );
