@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>FridgeIsland · Step inside</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="experience.css?v=6" />
+    <link rel="stylesheet" href="experience.css?v=7" />
     <script type="importmap">
       { "imports": { "three": "/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js" } }
     </script>
@@ -24,10 +24,10 @@
     <link rel="modulepreload" href="./vendor/RoundedBoxGeometry.js" />
     <link rel="modulepreload" href="./scene.js?v=8" />
     <link rel="modulepreload" href="./interior.js?v=6" />
-    <link rel="modulepreload" href="./experience.js?v=9" />
+    <link rel="modulepreload" href="./experience.js?v=10" />
     <link rel="modulepreload" href="./studio.js?v=7" />
     <link rel="modulepreload" href="./finishes.js?v=7" />
-    <link rel="modulepreload" href="./vr.js?v=6" />
+    <link rel="modulepreload" href="./vr.js?v=7" />
     <style>
       #room:not([data-ready]) { visibility: hidden; }
       body:has(#room:not([data-ready])) { background: #ede9e3 url('./intro-1.webp') center / cover; }
@@ -169,7 +169,7 @@
       addEventListener('keydown', (event) => {
         if (event.key === 'Escape') exit.click();
       });
-      import('./experience.js?v=9').catch((error) => {
+      import('./experience.js?v=10').catch((error) => {
         console.error(error);
         const loading = document.getElementById('loading');
         loading.hidden = false;

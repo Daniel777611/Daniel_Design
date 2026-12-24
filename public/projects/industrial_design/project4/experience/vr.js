@@ -39,7 +39,8 @@ export function immersiveKitchen({
     targetPose = null,
     lastLabel = '',
     session;
-  // The planes remain full-size ray targets. Only the label and active mark are visible.
+  // Keep the ray targets full-size. Bake the translucent sheen with the label
+  // so a headset never has to capture or rerender the room for the controls.
   function labelButton(x, y, width, label, select) {
     const c = document.createElement('canvas');
     c.width = Math.round(width * 1200);
@@ -64,6 +65,15 @@ export function immersiveKitchen({
       const W = c.width,
         H = c.height;
       ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      const sheen = ctx.createLinearGradient(0, 0, H * 0.4, H);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
+      sheen.addColorStop(0.52, 'rgba(255, 255, 255, 0.03)');
+      sheen.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+      ctx.beginPath();
+      ctx.roundRect(4, 4, W - 8, H - 8, text.length > 42 ? 24 : H / 2);
+      ctx.fillStyle = sheen;
+      ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = '600 42px Arial';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
@@ -84,6 +94,7 @@ export function immersiveKitchen({
           ctx.fillRect((W - length) / 2, H / 2 + 33, length, 3);
         }
       }
+      ctx.restore();
       tex.needsUpdate = true;
     };
     face.userData.draw(label);

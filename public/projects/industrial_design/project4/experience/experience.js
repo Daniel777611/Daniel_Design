@@ -1,4 +1,4 @@
-import { immersiveKitchen } from './vr.js?v=6';
+import { immersiveKitchen } from './vr.js?v=7';
 import * as T from 'three';
 import { loadProbe, studio } from './studio.js?v=7';
 import { buildKitchen } from './scene.js?v=8';
