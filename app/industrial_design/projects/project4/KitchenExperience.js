@@ -5,6 +5,7 @@ import Image from 'next/image';
 import styles from './KitchenExperience.module.css';
 
 const source = '/projects/industrial_design/project4/experience';
+const roomUrl = source + '/index.html?v=8';
 
 export default function KitchenExperience() {
   const [active, setActive] = useState(false);
@@ -19,8 +20,8 @@ export default function KitchenExperience() {
     // Keep 3D off the research page's critical path. Warm the browser cache
     // only once someone points at or tabs to the entrance.
     for (const href of [
-      source + '/index.html?v=7',
-      source + '/island.glb?v=5',
+      roomUrl,
+      source + '/island.glb?v=6',
       source + '/room-1.bin.gz',
       source + '/garden.webp',
       '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.core.js',
@@ -97,7 +98,7 @@ export default function KitchenExperience() {
         >
           <iframe
             ref={frame}
-            src={source + '/index.html?v=7'}
+            src={roomUrl}
             allow="xr-spatial-tracking; fullscreen"
             title="Explore FridgeIsland in first person"
             allowFullScreen

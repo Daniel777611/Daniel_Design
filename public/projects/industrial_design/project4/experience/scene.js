@@ -1,6 +1,7 @@
-import { islandFinishes, roomFinishes } from './finishes.js?v=6';
+import { islandFinishes, roomFinishes } from './finishes.js?v=7';
 import { furnish, porcelainMaps } from './interior.js?v=6';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
+import { mergeGeometries } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/BufferGeometryUtils.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
@@ -137,88 +138,14 @@ function stoneUV(m) {
   }
   m.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
 }
-// Small turned details at the actual CAD drain and faucet centres.
-// Radii and heights in this profile are millimetres.
-function plumbing({ Drain, Tap, Basin }, trim, dark) {
+// The low-front basin, sloped bed and both outlets are original CAD parts.
+function faucetTrim(Tap, trim) {
   const chrome = material(0xdde6f0, 0.195, 0.76, { envMapIntensity: 1.55 });
-  const flange = material(0xbecada, 0.29, 0.57, { envMapIntensity: 1.42 });
   const rubber = material(0x1c1e22, 0.49, 0.12);
   const turn = (parent, finish, pos, profile) => {
     const points = profile.map(([r, y]) => new T.Vector2(0.001 * r, 0.001 * y));
     return mesh(parent, new T.LatheGeometry(points, 96), finish, pos);
   };
-  // A rolled steel edge catches the window on both sides of the strainer.
-  const waste = [-0.4572, 0.71122, 0.11635];
-  turn(Drain, rubber, waste, [
-    [37.7, -1],
-    [37.7, 0.24],
-    [36.5, 0.48],
-    [35.6, 0.36],
-    [35, 0],
-  ]);
-  turn(Drain, chrome, waste, [
-    [37, -0.4],
-    [36.9, 0.42],
-    [36.2, 0.89],
-    [35.8, 0.93],
-    [35.1, 0.88],
-    [33.1, 0.63],
-    [31.2, 0.5],
-    [30.8, 0.67],
-    [30.4, 0.59],
-    [29.8, 0.13],
-    [29.1, -1.24],
-    [28.6, -3.8],
-  ]);
-  turn(Drain, flange, waste, [
-    [35.6, 0.91],
-    [34.9, 1.04],
-    [32.5, 0.78],
-    [31, 0.64],
-  ]);
-  // Perforations are cut through the metal so the original cross stays below.
-  const plate = new T.Shape();
-  plate.absarc(0, 0, 0.0263, 0, Math.PI * 2, false);
-  for (const [count, radius] of [
-    [8, 0.0107],
-    [16, 0.02035],
-  ]) {
-    for (let i = 0; i < count; i++) {
-      const a = ((i + 0.5) * Math.PI * 2) / count;
-      const hole = new T.Path();
-      hole.absarc(Math.sin(a) * radius, Math.cos(a) * radius, 0.00245, 0, Math.PI * 2, true);
-      plate.holes.push(hole);
-    }
-  }
-  const basket = mesh(
-    Drain,
-    new T.ExtrudeGeometry(plate, {
-      steps: 1,
-      curveSegments: 12,
-      depth: 0.00065,
-      bevelSegments: 2,
-      bevelSize: 0.00037,
-      bevelThickness: 0.00027,
-    }),
-    flange,
-    waste,
-  );
-  basket.rotation.x = -Math.PI / 2;
-  turn(Drain, chrome, waste, [
-    [26.7, 0],
-    [26.65, 1],
-    [26.2, 1.22],
-    [25.2, 1.12],
-    [25, 0.58],
-  ]);
-  turn(Drain, chrome, waste, [
-    [6, 0],
-    [5.9, 1.23],
-    [4.3, 2.41],
-    [3, 2.6],
-    [0.01, 2.6],
-  ]);
-  box(Drain, dark, 0.006, 0.00042, 0.00084, -0.4572, 0.71372, 0.11635, 0.00019);
   const base = [-0.45722, 0.91438, -0.24526];
   turn(Tap, rubber, base, [
     [69.55, -1],
@@ -241,11 +168,6 @@ function plumbing({ Drain, Tap, Basin }, trim, dark) {
     [45.72, 78.46],
     [45.5, 78.46],
   ]);
-  for (const x of [-0.81283, -0.10161]) {
-    box(Basin, rubber, 0.0014, 0.0018, 0.48, x, 0.91376, 0.116, 0.00065);
-  }
-  box(Basin, rubber, 0.711, 0.0019, 0.0014, -0.4572, 0.91371, -0.12494, 0.00065);
-  box(Basin, chrome, 0.704, 0.0013, 0.0013, -0.4572, 0.9116, 0.3576, 0.00056);
 }
 // Fine glints at the edges of the stream come from the room reflection
 // and Fresnel response rather than an opaque blue cylinder.
@@ -272,7 +194,7 @@ function flowingWater(clock) {
          float u=.5-position.y;
          float vy=.39+.021*cos(seed);
          float vz=vy*.572;
-         float terminal=sqrt(vy*vy+19.62*(source.y-.71));
+         float terminal=sqrt(vy*vy+19.62*(source.y-.735));
          float flight=u*(terminal-vy)/9.81;
          float speed=vy+9.81*flight;
          float wave=(flight-jetClock)*85.+seed;
@@ -305,6 +227,86 @@ function flowingWater(clock) {
   water.customProgramCacheKey = () => 'water';
   return water;
 }
+// The glass lid covers a circular liner. Dimensions here are in metres,
+// relative to the centre of the liner in the original island.
+function compactRack(island, actuators, actions) {
+  const basket = group(island, 'Single-place dishwasher', 0.165, 0.788, 0.1545);
+  const wires = [], up = V(0, 1, 0);
+  function wire(a, b, radius = 0.0011) {
+    const delta = b.clone().sub(a);
+    const tube = new T.CylinderGeometry(radius, radius, delta.length(), 9, 1, true);
+    tube.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, delta.normalize()));
+    const centre = a.lerp(b, 0.5);
+    wires.push(tube.translate(centre.x, centre.y, centre.z));
+  }
+  function hoop(radius, y, thickness) {
+    wires.push(new T.TorusGeometry(radius, thickness, 10, 80).rotateX(Math.PI / 2).translate(0, y, 0));
+  }
+  // A pitched wire grid, rounded retaining rim and a low central divider.
+  const slope = 0.105;
+  const grid = (x, z, lift = 0) => V(x, lift + slope * z, z);
+  for (let i = -9; i <= 9; i++) {
+    const d = i * 0.0135, end = Math.sqrt(0.13 ** 2 - d ** 2);
+    wire(grid(d, -end), grid(d, end));
+    wire(grid(-end, d, 0.002), grid(end, d, 0.002));
+  }
+  wires.push(new T.TorusGeometry(0.13, 0.002, 10, 80)
+    .rotateX(Math.PI / 2 - Math.atan(slope)));
+  hoop(0.135, 0.027, 0.00135);
+  hoop(0.137, 0.059, 0.00215);
+  for (let i = 0; i < 24; i++) {
+    const a = Math.PI * i / 12, x = Math.cos(a), z = Math.sin(a);
+    wire(grid(0.13 * x, 0.13 * z), V(0.137 * x, 0.059, 0.137 * z), 0.00125);
+  }
+  for (const z of [-0.08, 0.08]) wire(grid(0, z), grid(0, z, 0.028), 0.0016);
+  wire(grid(0, -0.08, 0.028), grid(0, 0.08, 0.028), 0.0016);
+  const steel = material(0xc2cbd1, 0.26, 0.82, { envMapIntensity: 1.3 });
+  // All stationary metalwork is a single draw call.
+  mesh(basket, mergeGeometries(wires), steel);
+  for (const geometry of wires) geometry.dispose();
+
+  // Glazed bowls with a rolled rim, a hollow centre and a raised foot.
+  const profile = [
+    [0, 3], [19, 3], [20, 2.5], [20.5, 0.6], [21, 0], [24, 0], [24.7, 0.8],
+    [25, 4], [26, 5], [31, 7], [37, 11], [42, 16], [47, 23], [51, 31], [54, 40],
+    [56, 50], [56.5, 54], [56, 55], [55, 55.5], [54, 55], [53.5, 54], [53, 50],
+    [51, 40], [48, 32], [44, 24], [39, 18], [34, 13.5], [28, 10.5], [20, 8.5], [0, 8],
+  ];
+  const shape = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r / 1000, y / 1000)), 64);
+  const glaze = material(0xfaf6ef, 0.19, 0.02);
+  const bowls = [-1, 1].map((side) => {
+    const bowl = mesh(basket, shape, glaze);
+    const motion = { value: 0, goal: 0 };
+    actuators.push(motion);
+    const place = () => {
+      const u = T.MathUtils.smoothstep(motion.value, 0, 1);
+      // Turn the bowl mouth down above the counter, then lower it vertically.
+      const slide = T.MathUtils.smoothstep(u, 0.09, 0.74);
+      bowl.position.set(
+        T.MathUtils.lerp(0.337, 0.063 * side, slide),
+        T.MathUtils.lerp(0.127, 0.0585, u) + 0.225 * Math.sin(Math.PI * u),
+        T.MathUtils.lerp(-0.073 * side, 0, slide) - 0.0058 * u,
+      );
+      bowl.rotation.x = (Math.PI - Math.atan(slope)) * slide;
+    };
+    place();
+    actions.push((dt) => {
+      if (motion.value === motion.goal) return;
+      motion.value = T.MathUtils.clamp(motion.value + Math.sign(motion.goal - motion.value) * dt / 0.75, 0, 1);
+      place();
+    });
+    return motion;
+  });
+  return {
+    get count() { return bowls[0].goal + bowls[1].goal; },
+    get moving() { return bowls.some((b) => b.goal !== b.value); },
+    change(delta) {
+      const next = T.MathUtils.clamp(this.count + delta, 0, bowls.length);
+      bowls.forEach((b, i) => { b.goal = Number(i < next); });
+    },
+  };
+}
+
 export async function buildKitchen() {
   const targets = [],
     actuators = [],
@@ -322,7 +324,7 @@ export async function buildKitchen() {
     room = group(world, 'Kitchen interior');
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [{ scene: cad }, stone, walnut, garden] = await Promise.all([
-    loader.loadAsync('./island.glb?v=5'),
+    loader.loadAsync('./island.glb?v=6'),
     surfaces('calacatta'),
     textureLoader.loadAsync('./walnut.webp'),
     textureLoader.loadAsync('./garden.webp'),
@@ -370,7 +372,7 @@ export async function buildKitchen() {
     });
     slot.add(part);
   }
-  plumbing(parts, trim, dark);
+  faucetTrim(parts.Tap, trim);
   function pivot(part, x, y, z) {
     const hinge = group(island, part + ' hinge', x, y, z);
     hinge.add(parts[part]);
@@ -378,11 +380,12 @@ export async function buildKitchen() {
     return hinge;
   }
   const actions = [];
-  function drive(node, axis, value, rate = 5) {
+  function drive(node, axis, value, rate = 5, hold = null) {
     const [property, component] = axis.split('.'),
       start = node[property][component];
     const action = { value: 0, goal: 0 };
     actions.push((dt) => {
+      if (hold?.()) return;
       action.value = T.MathUtils.damp(action.value, action.goal, rate, dt);
       if (Math.abs(action.goal - action.value) < 0.0005) action.value = action.goal;
       const v = action.value;
@@ -507,7 +510,7 @@ export async function buildKitchen() {
   stream.raycast = () => {};
   island.add(stream);
   stream.visible = false;
-  const spray = group(island, 'Splash', -0.4573, 0.713, 0.056);
+  const spray = group(island, 'Splash', -0.4573, 0.738, 0.055);
   for (let i = 0; i < 28; i++) ball(spray, water, 0, 0, 0, 0.00078 + (i % 4) * 0.00054);
   let openedAt = null,
     closedAt = null;
@@ -542,13 +545,16 @@ export async function buildKitchen() {
     () => (stream.visible = !stream.visible),
     () => stream.visible,
   );
-  toggle(
-    pivot('Washer', 0.165, 0.915, -0.034),
+  const rack = compactRack(island, actuators, actions);
+  const lid = pivot('Washer', 0.165, 0.915, -0.034);
+  const hinge = drive(lid, 'rotation.x', -1.83, 5, () => rack.moving);
+  target(
+    lid,
     'washer',
-    'Produce washer',
-    'Lift the glass cover to reach the washing basket beside the sink.',
-    'rotation.x',
-    -1.83,
+    'Compact dishwasher',
+    'Lift the glass lid beside the sink to load dishes for one.',
+    () => (hinge.goal = 1 - hinge.goal),
+    () => hinge.goal === 1,
   );
   toggle(
     pivot('CabL', -0.833, 0.064, 0.352),
@@ -580,8 +586,8 @@ export async function buildKitchen() {
     cloth = material(0xbac4c2, 0.89);
   box(supplies, palette.lining, 0.695, 0.018, 0.505, -0.456, 0.107, 0.051);
   box(supplies, palette.lining, 0.672, 0.082, 0.012, -0.456, 0.154, 0.277);
-  rod(supplies, trim, [-0.457, 0.688, 0.115], [-0.457, 0.428, 0.115], 0.031);
-  rod(supplies, trim, [-0.457, 0.428, 0.115], [-0.457, 0.428, -0.204], 0.031);
+  rod(supplies, trim, [-0.457, 0.625, 0.001], [-0.457, 0.428, 0.001], 0.031);
+  rod(supplies, trim, [-0.457, 0.428, 0.001], [-0.457, 0.428, -0.204], 0.031);
   for (let j = 0; j < 3; j++) {
     const x = -0.721 + j * 0.126,
       h = [0.224, 0.17, 0.211][j];
@@ -823,6 +829,9 @@ export async function buildKitchen() {
   );
   return {
     world,
+    rack,
+    get lidLift() { return -lid.rotation.x / 1.83; },
+    get rackReady() { return hinge.goal === 1 && hinge.value > 0.84 && !rack.moving; },
     volumes,
     targets,
     pickables: [

@@ -111,14 +111,14 @@ float beads=0.;
 float film=0.;
 float crest=0.;
 if(flowTime>=0. && surfaceP.y<.76 && axis.y>.1){
-  vec2 d=surfaceP.xz-vec2(-.4573,.056);
+  vec2 d=surfaceP.xz-vec2(-.4573,.055);
   vec2 radial=d/max(length(d),.0001);
   float r=length(d);
   float time=flowTime;
   float noise=texture2D(mill,surfaceP.xz*.021+vec2(.6,.67)).b-.5;
-  float arc=length((d-vec2(0.,.027))*vec2(1.0,.95));
+  float arc=length((d+vec2(0.,.017))*vec2(1.0,.95));
   float front=min(time*.7,.093+.008*sin(80.*d.x+2.*time)+.006*sin(109.*d.y+time)+noise*.021);
-  film=(1.-smoothstep(front-.022,front+.011,arc))*smoothstep(.039,.045,length(d-vec2(0.,.06035)));
+  film=(1.-smoothstep(front-.022,front+.011,arc))*smoothstep(.043,.046,length(d+vec2(0.,.054)));
   // Isolated beads collect beyond the moving film. Each cap has a
   // curved normal and a rim so glints move with the view.
   vec2 tile=mat2(.8,.6,-.6,.8)*d*76.;
@@ -128,7 +128,7 @@ if(flowTime>=0. && surfaceP.y<.76 && axis.y>.1){
   float radius=.045+.19*drop.r;
   float cap=length(local)/radius;
   beads=(1.-smoothstep(.77,1.06,cap))*smoothstep(.525,.642,drop.g+.04*drop.r);
-  beads*=(1.-smoothstep(.099,.194,r))*(1.-film)*smoothstep(.046,.056,length(d-vec2(0.,.06035)))*smoothstep(.12,.65,time)*flowAmount;
+  beads*=(1.-smoothstep(.099,.194,r))*(1.-film)*smoothstep(.046,.056,length(d+vec2(0.,.054)))*smoothstep(.12,.65,time)*flowAmount;
   deltaN+=beads*vec3(local.x,0.,local.y)/radius;
   roughnessFactor=mix(roughnessFactor,.083,beads);
   film*=flowAmount;
@@ -153,12 +153,12 @@ outgoingLight*=rolloff*(1.-.56*exp(-baseHeight*105.));
 outgoingLight+=vec3(.88,.944,1.)*lens*.39;
 `;
 const bowl = `
-vec2 centered=surfaceP.xz-vec2(-.45722,.11636);
-vec2 edge=vec2(.3302,.2159)-abs(centered);
+vec2 centered=surfaceP.xz-vec2(-.45722,.001);
+vec2 edge=vec2(.3048,.07515)-vec2(abs(centered.x),-centered.y);
 float side=min(edge.x,edge.y);
-float height=surfaceP.y-.71122;
+float height=surfaceP.y-.7366-max(0.,centered.y-.05)/6.;
 float interior=smoothstep(-.021,-.003,side);
-float mouth=smoothstep(.144,.2,height);
+float mouth=smoothstep(.144,.177,surfaceP.y-.7366);
 float top=mouth*smoothstep(.68,.98,axis.y);
 float recess=exp(-max(.0,side)*17.);
 float nearWall=exp(-max(.0,height)*22.);
@@ -191,6 +191,11 @@ export function islandFinishes(flowTime, flowAmount) {
     const kind = sink ? 'bowl' : tap ? 'tap' : finish;
     if (!cache.has(kind)) {
       const m = base.clone();
+      if (sink) {
+        m.color.setHex(0x787d82);
+        m.metalness = 0.84;
+        m.roughness = 0.305;
+      }
       if (tap) {
         m.metalness = 0.135;
         m.roughness = 0.155;

@@ -1,7 +1,7 @@
-import { immersiveKitchen } from './vr.js?v=4';
+import { immersiveKitchen } from './vr.js?v=5';
 import * as T from 'three';
 import { loadProbe, studio } from './studio.js?v=7';
-import { buildKitchen } from './scene.js?v=7';
+import { buildKitchen } from './scene.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),
@@ -53,18 +53,48 @@ const stations = {
     look: V(1.04, 0.975, 0.258),
     name: 'Prep side',
     drawer: 'drawer-F1',
+    title: 'Prep side',
+    description: 'Pull the same drawer out beneath the cutting board to reach your ingredients.',
   },
   storage: {
     position: V(1.04, eye, -3.65),
     look: V(1.04, 0.943, -0.36),
     name: 'Grocery side',
     drawer: 'drawer-B1',
+    title: 'Two-sided fridge',
+    description: 'Load groceries from the entrance side, then push the drawer through to Prep.',
   },
-  wash: { position: V(0.324, eye, 1.53), look: V(-0.384, 1.0, 0.032), name: 'Cleaning area' },
-  cook: { position: V(-0.44, eye, 1.28), look: V(-0.44, 1.165, 3.819), name: 'Cooktop' },
-  pantry: { position: V(-1.46, eye, -1.518), look: V(-1.37, 1.245, -5.12), name: 'Pantry' },
-  dining: { position: V(-4.12, eye, -3.2), look: V(-1.05, 0.73, -0.32), name: 'Dining counter' },
+  wash: {
+    position: V(), look: V(), name: 'Cleaning area', feature: features.tap,
+    title: 'Low-front sink',
+    description: 'The low front edge makes it easier to reach into the sink. The sloped base guides water to the drain.',
+  },
+  dishes: {
+    position: V(), look: V(), name: 'Dishwasher', feature: features.washer,
+    title: 'Dishwasher for one',
+    description: 'Wash up after a solo meal. Lift the lid and load one or two bowls on the draining rack.',
+  },
+  dining: {
+    position: V(-4.12, eye, -3.2), look: V(-1.05, 0.73, -0.32), name: 'Dining counter',
+    title: 'Shared counter',
+    description: 'The extended countertop seats two across from the cook, leaving the prep side clear.',
+  },
 };
+const note = $('station-note'), copy = $('station-copy'), toggleNote = $('toggle-note');
+const noteKey = 'fridgeisland.hideDescriptions';
+let notesHidden = false;
+try { notesHidden = localStorage.getItem(noteKey) === '1'; } catch { /* Private browsing. */ }
+function syncNote() {
+  copy.hidden = notesHidden;
+  toggleNote.setAttribute('aria-expanded', String(!notesHidden));
+  toggleNote.setAttribute('aria-label', notesHidden ? 'Show description' : 'Hide description');
+}
+toggleNote.onclick = () => {
+  notesHidden = !notesHidden;
+  syncNote();
+  try { localStorage.setItem(noteKey, notesHidden ? '1' : '0'); } catch { /* Keep this visit's choice. */ }
+};
+syncNote();
 let vr,
   yaw,
   pitch,
@@ -106,16 +136,30 @@ function frameSink() {
     stations.wash.look.set(-0.456, 0.804 + 0.028 * portrait, 0.122);
   } else {
     stations.wash.position.set(
-      0.324 - 0.39 * portrait,
+      0.324 - 0.56 * portrait,
       eye,
-      1.53 + 0.76 * wide - 0.4 * portrait + 0.1 * landscape,
+      2.06 + 1.02 * wide + 0.8 * portrait + 0.1 * landscape,
     );
-    stations.wash.look.set(-0.402, 1 + 0.042 * landscape, 0.032);
+    stations.wash.look.set(-0.422 - 0.034 * portrait, 0.975 + 0.17 * portrait + 0.01 * landscape, 0.075);
   }
   const label = closeUp ? 'Full sink' : 'Sink detail';
   inspect.querySelector('span').textContent = label;
   inspect.setAttribute('aria-label', label);
   inspect.setAttribute('aria-pressed', String(closeUp));
+}
+function frameDishwasher() {
+  // Follow the opening lid from a standing view into a closer look at the rack.
+  // The lens and rendering resolution remain fixed throughout the movement.
+  const portrait = T.MathUtils.clamp((1 - camera.aspect) / 0.54, 0, 1);
+  const wide = Math.max(0, camera.aspect - 1.65);
+  const t = reduced ? Number(kitchen.lidLift > 0.8) : T.MathUtils.smoothstep(kitchen.lidLift, 0.32, 1);
+  const mix = (a, b) => T.MathUtils.lerp(a, b, t);
+  stations.dishes.position.set(
+    mix(-0.23 + portrait * 0.28, -0.02 + 0.155 * portrait),
+    eye,
+    mix(1.81 - portrait * 0.22 + wide * 1.13, 0.718 + portrait * 0.18 + wide * 0.22),
+  );
+  stations.dishes.look.set(0.16, mix(1.033 + portrait * 0.104, 0.855 + portrait * 0.019), 0.15);
 }
 inspect.onclick = () => {
   if (station !== stations.wash || route.length) return;
@@ -126,6 +170,7 @@ inspect.onclick = () => {
 };
 function clearRoute() {
   inspect.hidden = true;
+  note.hidden = true;
   closeUp = false;
   route = [];
   station = null;
@@ -218,18 +263,22 @@ function pathTo(goal) {
   return path;
 }
 function lookAtStation(factor) {
-  const aim = station === stations.pantry && features.pantry.state() ? V(-1.06, 0.79, -4.67) : station.look;
-  const look = aim.clone().sub(camera.position);
+  const look = station.look.clone().sub(camera.position);
   const dest = -Math.atan2(look.x, -look.z);
   yaw += Math.atan2(Math.sin(dest - yaw), Math.cos(dest - yaw)) * factor;
   pitch += (Math.atan2(look.y, Math.hypot(look.x, look.z)) - pitch) * factor;
 }
 function go(key) {
   clearRoute();
+  notice.classList.remove('show');
   keys.clear();
   moveX = moveY = 0;
   station = stations[key];
   if (station === stations.wash) frameSink();
+  if (station === stations.dishes) frameDishwasher();
+  copy.querySelector('strong').textContent = station.title;
+  copy.querySelector('p').textContent = station.description;
+  if (station !== stations.dishes && features.washer.state()) features.washer.operate();
   if (features.pantry.state()) features.pantry.operate();
   // Stow the shared drawer before walking around the same island.
   for (const f of kitchen.targets)
@@ -267,9 +316,6 @@ function interact(feature) {
     return;
   }
   feature.operate();
-  if (feature.id === 'pantry' && station === stations.pantry && !vr?.active) {
-    route = [feature.state() ? V(-0.98, eye, -3.16) : station.position];
-  }
   dirty = true;
   shadowDirty = true;
   if (feature.state() && feature !== focus) say(feature.benefit);
@@ -291,10 +337,13 @@ function sendToPrep() {
 }
 let focusAt = -Infinity;
 function showFocus(sample = true) {
+  const hideNote = !station || !!route.length || !!vr?.active;
+  if (note.hidden !== hideNote) note.hidden = hideNote;
   const hideDetails = station !== stations.wash || !!route.length || !!vr?.active;
   if (inspect.hidden !== hideDetails) inspect.hidden = hideDetails;
   if (!manual || route.length || vr?.active) focus = undefined;
   else if (sample) focus = atPointer();
+  updateRack();
   if (cursor.dataset.active !== String(!!focus)) cursor.dataset.active = String(!!focus);
   if (route.length)
     return present('Walking to the ' + station.name.toLowerCase(), 'Drag the view to stop here.', '');
@@ -358,17 +407,13 @@ function showFocus(sample = true) {
     return present('Ready to prepare', 'Your ingredients are on the cutting board.', 'Go to sink', () =>
       go('wash'),
     );
-  if (station === stations.cook) focus = features.burner;
-  if (station === stations.pantry) {
-    const f = features.pantry;
-    return present(f.label, f.benefit, f.state() ? 'Close pantry' : 'Open pantry', () => interact(f));
-  }
-  if (station === stations.wash) focus = features.tap;
+  if (station?.feature) focus = station.feature;
   if (focus) {
     const open = focus.state();
     let button = open ? 'Close' : 'Open';
     if (focus.id === 'burner') button = open ? 'Turn off burner' : 'Light burner';
     if (focus.id === 'tap') button = open ? 'Stop water' : 'Run water';
+    if (focus.id === 'washer') button = open ? 'Close lid' : 'Open lid';
     if (focus.id === 'prep') button = open ? 'Clear board' : 'Place produce';
     return present(focus.label, focus.benefit, button, () => interact(focus));
   }
@@ -389,6 +434,30 @@ function showFocus(sample = true) {
   );
 }
 prompt.onclick = () => action?.();
+const rackUI = $('rack'), rackCount = rackUI.querySelector('output');
+function rackVisible() {
+  return features.washer.state() && !route.length &&
+    (station === stations.dishes || focus === features.washer || vr?.active);
+}
+function changeLoad(delta) {
+  if (!rackVisible() || !kitchen.rackReady) return;
+  kitchen.rack.change(delta);
+  dirty = shadowDirty = true;
+}
+$('remove-bowl').onclick = () => changeLoad(-1);
+$('add-bowl').onclick = () => changeLoad(1);
+function updateRack() {
+  const hide = vr?.active || !rackVisible();
+  if (rackUI.hidden !== hide) rackUI.hidden = hide;
+  if (hide) return;
+  const count = kitchen.rack.count;
+  const label = count + ' / 2 bowls';
+  if (rackCount.textContent !== label) rackCount.textContent = label;
+  const canLoad = kitchen.rackReady;
+  const remove = $('remove-bowl'), add = $('add-bowl');
+  if (remove.disabled !== (!canLoad || count === 0)) remove.disabled = !canLoad || count === 0;
+  if (add.disabled !== (!canLoad || count === 2)) add.disabled = !canLoad || count === 2;
+}
 const codes = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -438,7 +507,7 @@ canvas.addEventListener('pointerup', (e) => {
       if (
         feature &&
         (!manual || (station && !route.length)) &&
-        !(station === stations.wash && feature === features.tap)
+        station?.feature !== feature
       )
         clearRoute();
       help(false);
@@ -493,9 +562,10 @@ function fit() {
   camera.aspect = w / h;
   camera.setFocalLength(50);
   view.resize();
+  frameDishwasher();
   if (!manual) frameEntry();
-  else if (station === stations.wash) {
-    frameSink();
+  else if (station === stations.wash || station === stations.dishes) {
+    if (station === stations.wash) frameSink();
     if (!route.length) {
       camera.position.copy(station.position);
       lookAtStation(1);
@@ -560,11 +630,16 @@ function render(now, frame) {
       (-Math.cos(yaw) * f - Math.sin(yaw) * side) * 1.3 * dt,
     );
   }
-  camera.rotation.set(pitch, yaw, 0, 'YXZ');
-  camera.updateMatrixWorld();
   renderer.shadowMap.needsUpdate = shadowDirty || kitchen.movingParts;
   shadowDirty = false;
   kitchen.update(dt, t);
+  if (!route.length && station === stations.dishes) {
+    frameDishwasher();
+    camera.position.copy(station.position);
+    lookAtStation(1);
+  }
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  camera.updateMatrixWorld();
   kitchen.world.updateMatrixWorld();
   if (refreshFocus) focusAt = now;
   showFocus(refreshFocus);
@@ -578,6 +653,10 @@ vr = immersiveKitchen({
   say,
   stations,
   go,
+  getDescription: () => station && (notesHidden ? '' : station.description),
+  toggleDescription: () => toggleNote.click(),
+  rackVisible,
+  changeLoad,
   activate: () => action?.(),
   getAction: () => (prompt.hidden ? '' : promptLabel.textContent),
   restore: () => {

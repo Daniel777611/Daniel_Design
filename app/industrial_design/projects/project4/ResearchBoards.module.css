@@ -156,6 +156,14 @@
 .monochrome {
   filter: grayscale(1);
 }
+.dishwasherLabel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: Arial, sans-serif;
+  pointer-events: none;
+}
 .paper :is(.print, .monochrome) img {
   height: auto;
   max-width: none;

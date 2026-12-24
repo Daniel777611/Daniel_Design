@@ -176,10 +176,83 @@ nav button[aria-pressed='true'],
 #interact svg {
   width: 17px;
 }
+#rack {
+  position: absolute;
+  bottom: calc(var(--bottom) + var(--size) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#rack button {
+  height: 40px;
+  width: 40px;
+  border-radius: 50%;
+  background: #ffffff4d;
+}
+#rack button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (min-width: 720px), (min-aspect-ratio: 3/2) and (min-width: 600px) {
+  #rack {
+    bottom: var(--bottom);
+    left: calc(50% - 76px);
+    transform: translateX(-50%);
+    padding: 0;
+    height: var(--size);
+  }
+  #rack button {
+    height: calc(var(--size) - 2px);
+  }
+  #rack:not([hidden]) + #interact {
+    left: calc(50% + 90px);
+  }
+}
 #reset {
   position: absolute;
   right: max(var(--edge), env(safe-area-inset-right));
   bottom: var(--bottom);
+}
+#station-note {
+  position: absolute;
+  left: max(var(--edge), env(safe-area-inset-left));
+  top: calc(var(--top) + 61px);
+  display: flex;
+  align-items: flex-start;
+  border-radius: 22px;
+  max-width: min(318px, calc(100% - 2 * var(--edge)));
+  --frost: blur(28px) saturate(0) contrast(0.42) brightness(1.43);
+}
+#station-copy {
+  padding: 13px 0 14px 17px;
+}
+#station-copy strong {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+#station-copy p {
+  margin: 4px 0 0;
+  font-weight: 450;
+  line-height: 1.45;
+}
+#toggle-note {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+#toggle-note:hover {
+  background: #fff3;
+}
+#toggle-note[aria-expanded='true'] .info,
+#toggle-note[aria-expanded='false'] .dismiss,
+body:has(#instructions:not([hidden]), #notice.show) #station-note {
+  display: none;
 }
 #instructions {
   position: absolute;
@@ -298,16 +371,28 @@ kbd {
     top: 54px;
   }
   nav button {
-    padding-inline: clamp(4px, 1.53vw, 14px);
-    min-height: 35px;
-    font-size: 12px;
+    padding-inline: clamp(5px, calc(6vw - 14px), 15px);
+    min-height: 40px;
   }
-  nav button[aria-pressed='true'] {
-    font-size: 12px;
+  #station-note {
+    top: calc(var(--top) + 113px);
+  }
+  #station-note:has(#toggle-note[aria-expanded='true']) {
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 2 * var(--edge));
+    max-width: 368px;
+  }
+  #station-copy {
+    padding: 10px 0 11px 16px;
+  }
+  #station-copy p {
+    margin-top: 2px;
+    line-height: 1.35;
   }
   #instructions,
   #notice {
-    top: calc(var(--top) + 106px);
+    top: calc(var(--top) + 112px);
   }
   #joystick {
     width: 76px;
@@ -357,8 +442,23 @@ kbd {
     top: 0;
   }
   nav button {
-    min-height: 30px;
-    padding-inline: 8px;
+    min-height: 32px;
+    padding-inline: clamp(4px, calc(3vw - 14px), 10px);
+  }
+  #station-note,
+  #station-note:has(#toggle-note[aria-expanded='true']) {
+    top: calc(var(--top) + 51px);
+    left: max(var(--edge), env(safe-area-inset-left));
+    transform: none;
+    width: auto;
+    max-width: 30vw;
+  }
+  #station-copy {
+    font-size: 12px;
+    padding: 10px 0 11px 14px;
+  }
+  #station-copy strong {
+    font-size: 13px;
   }
   #instructions,
   #notice {
@@ -396,8 +496,7 @@ kbd {
 @media (max-width: 365px) {
   nav button,
   nav button[aria-pressed='true'] {
-    font-size: 11px;
-    padding-inline: 3px;
+    font-size: 12px;
   }
   #interact {
     font-size: 12px;
@@ -412,17 +511,6 @@ kbd {
 @media (max-width: 837px) and (max-height: 490px) {
   #vr {
     padding-inline: 8px;
-  }
-}
-@media (max-width: 920px) and (min-width: 839px) {
-  nav button {
-    padding-inline: 8px;
-  }
-}
-@media (max-height: 490px) and (min-width: 610px) and (max-width: 785px) {
-  nav button {
-    padding-inline: 6px;
-    font-size: 12px;
   }
 }
 

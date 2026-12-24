@@ -1,7 +1,7 @@
 "use client"; // Enables client-side interactivity
 
 import ProjectGallery from '../../ProjectGallery';
-import ResearchBoards from './ResearchBoards';
+import ResearchBoards, { DishwasherLabel } from './ResearchBoards';
 import KitchenExperience from './KitchenExperience';
 import styles from './project3.module.css';
 import Link from 'next/link';
@@ -342,16 +342,18 @@ export default function Project3() {
                         className={styles.fullScreenImageWrapper}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <Image
-                            src={selectedImage}
-                            alt={`Original board ${currentImageIndex+1} of ${images.length}`} unoptimized
-                            width={2560}
-                            height={1440}
-                            className={styles.fullScreenImage}
-                            style={{
-                                transform: `translate(${imageOffset.x}px, ${imageOffset.y}px) scale(${imageScale})`,
-                            }}
-                        />
+                        <div className={styles.boardZoom} style={{
+                            transform: `translate(${imageOffset.x}px, ${imageOffset.y}px) scale(${imageScale})`,
+                        }}>
+                            <Image
+                                src={selectedImage}
+                                alt={currentImageIndex === 11 ? 'Island features including a dishwasher for one' : `Original board ${currentImageIndex+1} of ${images.length}`} unoptimized
+                                width={2560}
+                                height={1440}
+                                className={styles.fullScreenImage}
+                            />
+                            {currentImageIndex === 11 && <DishwasherLabel />}
+                        </div>
                     </div>
                     <button aria-label="Next board" disabled={currentImageIndex===images.length-1}
                         className={`${styles.navArrow} ${styles.navArrowRight}`}

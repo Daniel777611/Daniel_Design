@@ -3,7 +3,20 @@ import s from './ResearchBoards.module.css';
 
 // Coordinates refer to the existing 16:9 boards on a 960 × 540 grid. Only
 // the page layout changes. The original artwork stays available at full size.
-function Detail({ src, rect = [0, 0, 960, 540], alt, mono = false, priority = false }) {
+export function DishwasherLabel({ rect = [0, 0, 960, 540] }) {
+  // Correct the original annotation at the same scale as the board and its leader line.
+  return (
+    <svg className={s.dishwasherLabel} viewBox={rect.join(' ')} aria-hidden="true" fill="#111">
+      <rect x="211" y="81" width="122" height="48" fill="white" />
+      <text x="215" y="97" fontWeight="700" fontSize="11.5">Dishwasher for one</text>
+      <path d="M215 102.5H330.5L333.5 107.3" stroke="#111" strokeWidth="0.6" fill="none" />
+      <text x="215" y="112" fontSize="7.5">Wash one or two bowls</text>
+      <text x="215" y="121" fontSize="7.5">in the rack beside the sink.</text>
+    </svg>
+  );
+}
+
+function Detail({ src, rect = [0, 0, 960, 540], alt, mono = false, priority = false, children }) {
   const [x, y, w, h] = rect;
   return (
     <div className={mono ? s.monochrome : s.print} style={{ aspectRatio: w + '/' + h }}>
@@ -16,6 +29,7 @@ function Detail({ src, rect = [0, 0, 960, 540], alt, mono = false, priority = fa
         sizes="(max-width: 600px) 1152px, 1920px"
         style={{ width: (960 / w) * 100 + '%', left: (-x / w) * 100 + '%', top: (-y / h) * 100 + '%' }}
       />
+      {children}
     </div>
   );
 }
@@ -317,11 +331,10 @@ function Layout({ n, src }) {
         <>
           <h2>Feature and Benefit</h2>
           <div className={s.technical}>
-            {art(
-              [14, 40, 724, 343],
-              'Automatic washer, working area, social dining space, dishwasher and two refrigerators',
-              true,
-            )}
+            <Detail src={src} rect={[14, 40, 724, 343]} mono
+              alt="Single-person dishwasher, prep area, shared counter, large dishwasher and two refrigerators">
+              <DishwasherLabel rect={[14, 40, 724, 343]} />
+            </Detail>
             <div className={s.views}>
               {['Working Space Side', 'Storage Side'].map((name, i) => (
                 <div key={name}>

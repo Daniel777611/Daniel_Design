@@ -10,6 +10,10 @@ export function immersiveKitchen({
   say,
   stations,
   go,
+  getDescription,
+  toggleDescription,
+  rackVisible,
+  changeLoad,
   activate,
   getAction,
   restore,
@@ -125,7 +129,13 @@ export function immersiveKitchen({
       ctx.font = '600 41px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, W / 2, H / 2, W - 25);
+      if (text.length > 42) {
+        const split = text.lastIndexOf(' ', Math.ceil(text.length / 2));
+        ctx.font = '500 35px Arial';
+        ctx.fillText(text.slice(0, split), W / 2, H / 2 - 22, W - 145);
+        ctx.fillText(text.slice(split + 1), W / 2, H / 2 + 22, W - 145);
+        ctx.fillText('×', W - 56, H / 2);
+      } else ctx.fillText(text, W / 2, H / 2, W - 25);
       tex.needsUpdate = true;
     };
     face.userData.draw(label);
@@ -134,10 +144,22 @@ export function immersiveKitchen({
     return face;
   }
   const primary = glassButton(0, 0.135, 0.54, 'Go to stock', activate);
-  const labels = ['Stock', 'Prep', 'Clean', 'Cook', 'Gather', 'Pantry'];
-  const keys = ['storage', 'work', 'wash', 'cook', 'dining', 'pantry'];
-  keys.forEach((k, i) => glassButton((i - 3) * 0.201, 0, 0.191, labels[i], () => go(k)));
-  glassButton(0.603, 0, 0.191, 'Exit VR', () => session?.end());
+  // Share the island destinations with the flat screen and center the row including Exit.
+  const destinations = Array.from(document.querySelectorAll('nav [data-station]'));
+  const offset = (i) => (i - destinations.length / 2) * 0.201;
+  const shortcuts = destinations.map((button, i) => {
+    const key = button.dataset.station;
+    const label = button.textContent.trim();
+    return { key, label, face: glassButton(offset(i), 0, 0.191, label, () => go(key)) };
+  });
+  glassButton(offset(destinations.length), 0, 0.191, 'Exit VR', () => session?.end());
+  const note = glassButton(0, 0.27, 1.05, '', toggleDescription);
+  const reveal = glassButton(0, 0.27, 0.43, 'Show description', toggleDescription);
+  note.visible = reveal.visible = false;
+  const removeBowl = glassButton(-0.45, 0.135, 0.32, 'Remove bowl', () => changeLoad(-1));
+  const addBowl = glassButton(0.45, 0.135, 0.32, 'Add bowl', () => changeLoad(1));
+  removeBowl.visible = addBowl.visible = false;
+  let lastDescription;
   const endPoint = new T.Mesh(
     new T.RingGeometry(0.055, 0.068, 36),
     new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }),
@@ -210,7 +232,7 @@ export function immersiveKitchen({
     targetPose = station
       ? { x: station.position.x, z: station.position.z, look: station.look }
       : { x: -2.46, z: -3.25, look: new T.Vector3(0, 1, 0) };
-    for (let i = 0; i < keys.length; i++) buttons[i + 1].userData.draw(labels[i], keys[i] === key);
+    for (const shortcut of shortcuts) shortcut.face.userData.draw(shortcut.label, shortcut.key === key);
   }
   function draw(frame) {
     if (targetPose) {
@@ -230,6 +252,16 @@ export function immersiveKitchen({
       }
     }
     const label = getAction();
+    const canLoad = rackVisible() && kitchen.rackReady;
+    removeBowl.visible = canLoad && kitchen.rack.count > 0;
+    addBowl.visible = canLoad && kitchen.rack.count < 2;
+    const description = getDescription();
+    if (description !== lastDescription) {
+      note.visible = !!description;
+      reveal.visible = description === '';
+      if (description) note.userData.draw(description);
+      lastDescription = description;
+    }
     if (label !== lastLabel) {
       primary.visible = !!label;
       primary.userData.draw(label, true);
