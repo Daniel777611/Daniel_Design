@@ -5,7 +5,7 @@ import Image from 'next/image';
 import styles from './KitchenExperience.module.css';
 
 const source = '/projects/industrial_design/project4/experience';
-const roomUrl = source + '/index.html?v=10';
+const roomUrl = source + '/index.html?v=11';
 
 export default function KitchenExperience() {
   const [active, setActive] = useState(false);
@@ -23,7 +23,6 @@ export default function KitchenExperience() {
       roomUrl,
       source + '/island.glb?v=6',
       source + '/room-1.bin.gz',
-      source + '/garden.webp',
       '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.core.js',
       '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js',
     ]) {

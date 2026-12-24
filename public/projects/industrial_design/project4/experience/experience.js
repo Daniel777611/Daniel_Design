@@ -1,7 +1,7 @@
 import { immersiveKitchen } from './vr.js?v=7';
 import * as T from 'three';
 import { loadProbe, studio } from './studio.js?v=7';
-import { buildKitchen } from './scene.js?v=8';
+import { buildKitchen } from './scene.js?v=9';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),

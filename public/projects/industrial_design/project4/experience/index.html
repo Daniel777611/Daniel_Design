@@ -22,9 +22,9 @@
     <link rel="modulepreload" href="/projects/ux_design/xplow/demo/fieldwork/vendor/three/BufferGeometryUtils.js" />
     <link rel="modulepreload" href="./vendor/meshopt_decoder.js" />
     <link rel="modulepreload" href="./vendor/RoundedBoxGeometry.js" />
-    <link rel="modulepreload" href="./scene.js?v=8" />
+    <link rel="modulepreload" href="./scene.js?v=9" />
     <link rel="modulepreload" href="./interior.js?v=6" />
-    <link rel="modulepreload" href="./experience.js?v=10" />
+    <link rel="modulepreload" href="./experience.js?v=11" />
     <link rel="modulepreload" href="./studio.js?v=7" />
     <link rel="modulepreload" href="./finishes.js?v=7" />
     <link rel="modulepreload" href="./vr.js?v=7" />
@@ -169,7 +169,7 @@
       addEventListener('keydown', (event) => {
         if (event.key === 'Escape') exit.click();
       });
-      import('./experience.js?v=10').catch((error) => {
+      import('./experience.js?v=11').catch((error) => {
         console.error(error);
         const loading = document.getElementById('loading');
         loading.hidden = false;

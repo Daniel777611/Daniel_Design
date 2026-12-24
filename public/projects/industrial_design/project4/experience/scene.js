@@ -47,9 +47,19 @@ const rod = (p, m, a, b, r = 0.008) => {
 // Web-size maps from the original KeyShot package. Normal XY detail and
 // reflectance have been converted to tangent normals and surface roughness.
 const textureLoader = new T.TextureLoader();
+async function loadMap(path) {
+  try {
+    return await textureLoader.loadAsync(path);
+  } catch {
+    // A failed image preload can be reused for the rest of this navigation.
+    // Give just that map one fresh request at its original resolution.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    return textureLoader.loadAsync(path + '?retry=1');
+  }
+}
 async function surfaces(name) {
   const [map, normalMap, roughnessMap] = await Promise.all(
-    ['', '-n', '-r'].map((s) => textureLoader.loadAsync('./' + name + s + '.webp')),
+    ['', '-n', '-r'].map((s) => loadMap('./' + name + s + '.webp')),
   );
   for (const t of [map, normalMap, roughnessMap]) {
     t.wrapS = t.wrapT = T.RepeatWrapping;
@@ -326,8 +336,8 @@ export async function buildKitchen() {
   const [{ scene: cad }, stone, walnut, garden] = await Promise.all([
     loader.loadAsync('./island.glb?v=6'),
     surfaces('calacatta'),
-    textureLoader.loadAsync('./walnut.webp'),
-    textureLoader.loadAsync('./garden.webp'),
+    loadMap('./walnut.webp'),
+    loadMap('./garden.webp'),
   ]);
   walnut.colorSpace = garden.colorSpace = T.SRGBColorSpace;
   walnut.wrapS = walnut.wrapT = T.RepeatWrapping;
