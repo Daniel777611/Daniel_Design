@@ -19,9 +19,10 @@ export default function KitchenExperience() {
     // Keep 3D off the research page's critical path. Warm the browser cache
     // only once someone points at or tabs to the entrance.
     for (const href of [
-      source + '/index.html?v=6',
+      source + '/index.html?v=7',
       source + '/island.glb?v=5',
       source + '/room-1.bin.gz',
+      source + '/garden.webp',
       '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.core.js',
       '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js',
     ]) {
@@ -96,7 +97,7 @@ export default function KitchenExperience() {
         >
           <iframe
             ref={frame}
-            src={source + '/index.html?v=6'}
+            src={source + '/index.html?v=7'}
             allow="xr-spatial-tracking; fullscreen"
             title="Explore FridgeIsland in first person"
             allowFullScreen

@@ -325,7 +325,7 @@ export async function buildKitchen() {
     loader.loadAsync('./island.glb?v=5'),
     surfaces('calacatta'),
     textureLoader.loadAsync('./walnut.webp'),
-    textureLoader.loadAsync('./garden-2.webp'),
+    textureLoader.loadAsync('./garden.webp'),
   ]);
   walnut.colorSpace = garden.colorSpace = T.SRGBColorSpace;
   walnut.wrapS = walnut.wrapT = T.RepeatWrapping;

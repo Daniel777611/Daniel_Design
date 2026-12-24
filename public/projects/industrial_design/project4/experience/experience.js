@@ -1,7 +1,7 @@
 import { immersiveKitchen } from './vr.js?v=4';
 import * as T from 'three';
-import { loadProbe, studio } from './studio.js?v=6';
-import { buildKitchen } from './scene.js?v=6';
+import { loadProbe, studio } from './studio.js?v=7';
+import { buildKitchen } from './scene.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),
@@ -24,6 +24,11 @@ if (pointLoop.includes('getPointLightInfo')) {
   T.ShaderChunk.lights_fragment_begin = lights.replace(pointLoop, pointLoop
     .replace(/#pragma unroll_loop_(start|end)/g, '')
     .replaceAll('UNROLLED_LOOP_INDEX', '0')
+    .replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `
+      vec3 lineToLamp = pointLight.position - geometryPosition;
+      if (all(equal(pointLight.color, vec3(0.)))) continue;
+      if (pointLight.distance > 0. && dot(lineToLamp, lineToLamp) > pointLight.distance * pointLight.distance) continue;
+      getPointLightInfo( pointLight, geometryPosition, directLight );`)
     .replace('RE_Direct( directLight', 'if (directLight.visible) RE_Direct( directLight'));
 }
 const scene = new T.Scene(),
@@ -507,7 +512,6 @@ document.addEventListener('visibilitychange', () => {
   keys.clear();
   release();
 });
-let refineAt = 0, lastShadow = -Infinity;
 function render(now, frame) {
   if (document.hidden && !vr.active) return;
   const dt = Math.min(0.14, last === undefined ? 1 / 60 : (now - last) / 1000);
@@ -523,11 +527,9 @@ function render(now, frame) {
     return;
   }
   const moving = keys.size || moveX || moveY || route.length;
-  const changing = !!moving || !!drag?.moved || kitchen.movingParts;
-  const active = changing || kitchen.animating;
-  if (!active && !dirty && (!refineAt || now < refineAt)) return;
-  refineAt = active ? now + 100 : 0;
-  const refreshFocus = (dirty && !drag) || now - focusAt >= 70 || !active;
+  if (!moving && !dirty && !kitchen.animating) return;
+  const reflectionChanged = dirty || moving || kitchen.movingParts || features.burner.state();
+  const refreshFocus = (dirty && !drag) || now - focusAt >= 70 || (!moving && !drag);
   dirty = false;
   if (route.length) {
     const goal = route[0],
@@ -560,15 +562,13 @@ function render(now, frame) {
   }
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
-  const updateShadow = shadowDirty || kitchen.movingParts;
-  renderer.shadowMap.needsUpdate = updateShadow && (!kitchen.movingParts || now - lastShadow >= 42);
-  if (renderer.shadowMap.needsUpdate) lastShadow = now;
-  shadowDirty = kitchen.movingParts;
+  renderer.shadowMap.needsUpdate = shadowDirty || kitchen.movingParts;
+  shadowDirty = false;
   kitchen.update(dt, t);
   kitchen.world.updateMatrixWorld();
   if (refreshFocus) focusAt = now;
   showFocus(refreshFocus);
-  view.render(now, active, changing);
+  view.render(reflectionChanged);
 }
 vr = immersiveKitchen({
   renderer,

@@ -276,13 +276,6 @@ export async function mount(host,files,model,bytes,signal,onError) {
   }
   pose(0);
   const distance=()=>T.MathUtils.lerp(baseDistance,spreadDistance,amount)*zoom;
-  // Keep the original high-density stills, but avoid supersampling the entire
-  // canvas during orbit, zoom, assembly and lift animations.
-  let width=0,height=0,fullRatio=1,motionRatio=1,settle=0;
-  function setResolution(ratio){
-    if(renderer.getPixelRatio()!==ratio)
-      renderer.setDrawingBufferSize(width,height,ratio);
-  }
   function tick(){
     raf=0;
     if(signal.aborted)return;
@@ -305,24 +298,13 @@ export async function mount(host,files,model,bytes,signal,onError) {
     }
     if(foil?.advance(noMotion))invalidate();
     if(orbit.update())invalidate();
-    if(raf && motionRatio<fullRatio){
-      setResolution(motionRatio);
-      clearTimeout(settle);
-      settle=setTimeout(()=>{
-        if(signal.aborted || raf)return;
-        setResolution(fullRatio);
-        renderer.render(scene,camera);
-      },110);
-    }
     renderer.render(scene,camera);
   }
   function invalidate(){if(!raf&&!signal.aborted)raf=requestAnimationFrame(tick)}
   function resize(){
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
-    width=w;height=h;
-    fullRatio=Math.min(Math.max(window.devicePixelRatio||1,1.65),2,Math.sqrt(2850000/(w*h)));
-    motionRatio=Math.min(fullRatio,window.devicePixelRatio||1,Math.sqrt(1100000/(w*h)));
-    renderer.setDrawingBufferSize(w,h,fullRatio);camera.aspect=w/h;
+    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio||1,1.65),2,Math.sqrt(2850000/(w*h))));
+    renderer.setSize(w,h,false);camera.aspect=w/h;
     const halfFov=Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov/2))*Math.min(1,camera.aspect));
     // The straight-line interpolation of every vertex lies inside the
     // interpolated sphere. Keep 3.5% on each side even at the widest angle.
@@ -359,7 +341,7 @@ export async function mount(host,files,model,bytes,signal,onError) {
     camera.position.setFromSpherical(s.makeSafe());invalidate();
   },{signal});
   signal.addEventListener('abort',()=>{
-    observer.disconnect();clearTimeout(settle);cancelAnimationFrame(raf);orbit.dispose();foil?.dispose();release();
+    observer.disconnect();cancelAnimationFrame(raf);orbit.dispose();foil?.dispose();release();
     environment.dispose();renderer.dispose();canvas.remove();
   },{once:true});
   cancelAnimationFrame(raf);tick();

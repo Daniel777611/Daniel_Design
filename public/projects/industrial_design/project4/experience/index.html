@@ -11,7 +11,7 @@
     </script>
     <link rel="preload" as="fetch" href="./island.glb?v=5" crossorigin />
     <link rel="preload" as="fetch" href="./room-1.bin.gz" crossorigin />
-    <link rel="preload" as="image" href="./garden-2.webp" crossorigin />
+    <link rel="preload" as="image" href="./garden.webp" crossorigin />
     <link rel="preload" as="image" href="./calacatta.webp" crossorigin />
     <link rel="preload" as="image" href="./calacatta-n.webp" crossorigin />
     <link rel="preload" as="image" href="./calacatta-r.webp" crossorigin />
@@ -22,10 +22,10 @@
     <link rel="modulepreload" href="/projects/ux_design/xplow/demo/fieldwork/vendor/three/BufferGeometryUtils.js" />
     <link rel="modulepreload" href="./vendor/meshopt_decoder.js" />
     <link rel="modulepreload" href="./vendor/RoundedBoxGeometry.js" />
-    <link rel="modulepreload" href="./scene.js?v=6" />
+    <link rel="modulepreload" href="./scene.js?v=7" />
     <link rel="modulepreload" href="./interior.js?v=6" />
-    <link rel="modulepreload" href="./experience.js?v=6" />
-    <link rel="modulepreload" href="./studio.js?v=6" />
+    <link rel="modulepreload" href="./experience.js?v=7" />
+    <link rel="modulepreload" href="./studio.js?v=7" />
     <link rel="modulepreload" href="./finishes.js?v=6" />
     <link rel="modulepreload" href="./vr.js?v=4" />
     <style>
@@ -153,7 +153,7 @@
       addEventListener('keydown', (event) => {
         if (event.key === 'Escape') exit.click();
       });
-      import('./experience.js?v=6').catch((error) => {
+      import('./experience.js?v=7').catch((error) => {
         console.error(error);
         const loading = document.getElementById('loading');
         loading.hidden = false;

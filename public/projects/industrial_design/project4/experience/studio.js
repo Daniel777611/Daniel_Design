@@ -126,11 +126,12 @@ function floorMirror(renderer, scene, camera, { floor, shadows }) {
   };
   return {
     resize(w, h) {
-      const factor = Math.min(0.46, 720 / Math.max(w, h));
+      const factor = Math.min(0.55, 880 / Math.max(w, h));
       target.setSize(Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor)));
     },
     render() {
       virtual.copy(camera);
+      virtual.layers.disable(DEPTH_LAYER);
       virtual.position.y = 2 * floor.position.y - camera.position.y;
       virtual.rotation.x = -camera.rotation.x;
       floor.visible = shadows.visible = false;
@@ -212,6 +213,63 @@ const finishShader =
  }
 `;
 
+
+// Draw the large opaque surfaces to depth first. Hidden parts of the walls,
+// counter and cupboards then fail the depth test before the PBR shader runs.
+// Both passes use the exact same positions and transforms. Nothing is simplified.
+const DEPTH_LAYER = 10; // Keep out of the stereo cameras' reserved eye layers.
+function primeDepth(scene, camera) {
+  const surfaces = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.material.isMeshStandardMaterial ||
+        o.material.transparent || o.material.side !== T.FrontSide || o.material.alphaTest) return;
+    const g = o.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    if (g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() >= .18) surfaces.push(o);
+  });
+  const depth = new T.MeshBasicMaterial({ colorWrite: false });
+  for (const surface of surfaces) {
+    const occluder = new T.Mesh(surface.geometry, depth);
+    occluder.renderOrder = -100;
+    occluder.layers.set(DEPTH_LAYER);
+    occluder.raycast = () => {};
+    occluder.matrixAutoUpdate = false;
+    surface.add(occluder);
+  }
+  camera.layers.enable(DEPTH_LAYER);
+}
+
+// Only a running tap can change these regions when the camera and the rest
+// of the kitchen are stationary. Project the entire wet basin and all jets.
+function waterBounds() {
+  const corners = [];
+  for (const [x0,x1,y0,y1,z0,z1] of [
+    [-.85,-.06,.66,.80,-.15,.39], [-.58,-.33,.68,1.29,-.09,.19],
+  ]) for (const x of [x0,x1]) for (const y of [y0,y1]) for (const z of [z0,z1])
+    corners.push(new T.Vector3(x,y,z));
+  const p = new T.Vector3();
+  return (camera, frame) => {
+    let minX = 1, minY = 1, maxX = -1, maxY = -1;
+    for (const point of corners) {
+      p.copy(point).applyMatrix4(camera.matrixWorldInverse);
+      if (p.z > -camera.near) return false;
+      p.applyMatrix4(camera.projectionMatrix);
+      minX = Math.min(minX,p.x);
+      maxX = Math.max(maxX,p.x);
+      minY = Math.min(minY,p.y);
+      maxY = Math.max(maxY,p.y);
+    }
+    const x = Math.max(0, Math.floor((minX+1)*frame.width/2)-4);
+    const y = Math.max(0, Math.floor((minY+1)*frame.height/2)-4);
+    const right = Math.min(frame.width, Math.ceil((maxX+1)*frame.width/2)+4);
+    const top = Math.min(frame.height, Math.ceil((maxY+1)*frame.height/2)+4);
+    if (right <= x || top <= y) return false;
+    frame.scissor.set(x, y, right-x, top-y);
+    return true;
+  };
+}
+
 export function studio(renderer, scene, camera, kitchen, probe) {
   // Keep the physical camera and material maps on devices without HDR targets.
   if (!renderer.extensions.has('EXT_color_buffer_float')) {
@@ -229,6 +287,8 @@ export function studio(renderer, scene, camera, kitchen, probe) {
     scene.environmentIntensity = 0.76;
   } else lightProbe(renderer, scene, kitchen);
   roomReflections(kitchen.island);
+  primeDepth(scene, camera);
+  const bounds = waterBounds();
   const mirror = floorMirror(renderer, scene, camera, kitchen);
   const gl = renderer.getContext();
   const sampleCounts = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
@@ -264,21 +324,9 @@ export function studio(renderer, scene, camera, kitchen, probe) {
   }
   const ao = pass(occlusionShader),
     finish = pass(finishShader);
-  // Reuse a separate, single-sample render surface in motion. Keep the full
-  // resolution, multisampled frame for stills and detailed inspection.
-  const motion = new T.WebGLRenderTarget(1, 1, {
-    type: T.HalfFloatType,
-    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
-  });
-  const smallAO = shading.clone();
-  let lastMirror = -Infinity, lastFrame = 0, level = 1, slow = 0, fast = 0;
-  function sizeMotion() {
-    const {width, height} = renderer.domElement;
-    const scale = Math.min(1, [0.62, 0.82, 1][level], Math.sqrt([440000,820000,1500000][level] / (width * height)));
-    const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
-    motion.setSize(w, h);
-    smallAO.setSize(Math.ceil(w / 3), Math.ceil(h / 3));
-  }
+  // One full-resolution HDR and MSAA pipeline for every frame. Only reuse
+  // the reflection when neither the camera nor a reflected object changed.
+  let reflected = false;
   return {
     async prepare() {
       // Submit all material programs together, including hidden drawer interiors.
@@ -293,38 +341,24 @@ export function studio(renderer, scene, camera, kitchen, probe) {
       mirror.resize(w, h);
       frame.setSize(w, h);
       shading.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-      sizeMotion();
-      lastMirror = -Infinity;
+      reflected = false;
+      uniforms.pixel.value.set(1 / w, 1 / h);
       uniforms.film.value.set(
         2 / camera.projectionMatrix.elements[0],
         2 / camera.projectionMatrix.elements[5],
       );
     },
-    render(now, active, changing) {
-      if (active && lastFrame && now - lastFrame < 150) {
-        const ms = now - lastFrame;
-        slow = ms > 24 ? slow + 3 : Math.max(0, slow - 1);
-        fast = ms < 19 ? fast + 1 : 0;
-        if ((slow >= 9 && level > 0) || (fast >= 100 && level < 2)) {
-          level += slow >= 9 ? -1 : 1;
-          slow = fast = 0;
-          sizeMotion();
-        }
-      }
-      lastFrame = active ? now : 0;
-      // The floor reflection does not change while only the water is running.
-      if (!active || lastMirror < 0 || (changing && now - lastMirror >= 55)) {
+    render(reflectionChanged) {
+      if (!reflected || reflectionChanged) {
         mirror.render();
-        lastMirror = now;
+        reflected = true;
       }
-      const color = active ? motion : frame, shade = active ? smallAO : shading;
-      uniforms.sceneDepth.value = color.depthTexture;
-      uniforms.radiance.value = color.texture;
-      uniforms.shading.value = shade.texture;
-      uniforms.pixel.value.set(1 / color.width, 1 / color.height);
-      renderer.setRenderTarget(color);
+      // Redraw the water rectangle at exactly the same sample density. Keep the
+      // full screen depth and AO passes so edges and wet reflections remain intact.
+      frame.scissorTest = !reflectionChanged && bounds(camera, frame);
+      renderer.setRenderTarget(frame);
       renderer.render(scene, camera);
-      renderer.setRenderTarget(shade);
+      renderer.setRenderTarget(shading);
       renderer.render(ao, screenCamera);
       renderer.setRenderTarget(null);
       renderer.render(finish, screenCamera);

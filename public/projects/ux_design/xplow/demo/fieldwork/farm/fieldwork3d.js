@@ -275,7 +275,7 @@ export async function init(productStream, {initialView='product'} = {}) {
   ({unit:tabletBody,surface:glass}=tabletMesh());
   world.updateFields?.(state.fields);
   let contextLost=false;
-  let pixelBudget=1900000;
+  const pixelBudget=1900000;
   renderer.domElement.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     contextLost=true;
@@ -314,7 +314,6 @@ export async function init(productStream, {initialView='product'} = {}) {
   $('loading').querySelector('span').textContent = 'Loading the EELITE 3D model…';
   let last = performance.now();
   let lastShadow = 0;
-  let slow=0,fast=0;
   renderer.setAnimationLoop(now=>{
     const elapsed=now-last;
     const dt = Math.min(.1, elapsed/1000);
@@ -324,14 +323,6 @@ export async function init(productStream, {initialView='product'} = {}) {
     if(viewMode!=='product') {
       xr?.update(dt);
       if (!renderer.xr.isPresenting) {
-        slow=elapsed>53 ? slow+1 : 0;
-        fast=elapsed<24 ? fast+1 : 0;
-        if((slow>=12 && pixelBudget>735000)||(fast>=110 && pixelBudget<1900000)){
-          pixelBudget=slow ? Math.max(735000,pixelBudget*.65) : Math.min(1900000,pixelBudget*1.15);
-          slow=fast=0;
-          const {clientWidth:w,clientHeight:h}=viewport;
-          if(w&&h) renderer.setDrawingBufferSize(w,h,Math.min(devicePixelRatio*1.18,2,Math.sqrt(pixelBudget/(w*h))));
-        }
         updateCameraFraming();
         updateCameraNearPlane();
       }
