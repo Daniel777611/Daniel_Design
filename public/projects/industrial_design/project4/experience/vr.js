@@ -67,15 +67,15 @@ export function immersiveKitchen({
       ctx.clearRect(0, 0, W, H);
       ctx.save();
       const sheen = ctx.createLinearGradient(0, 0, H * 0.4, H);
-      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
-      sheen.addColorStop(0.52, 'rgba(255, 255, 255, 0.03)');
-      sheen.addColorStop(1, 'rgba(255, 255, 255, 0.06)');
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      sheen.addColorStop(0.52, 'rgba(255, 255, 255, 0.08)');
+      sheen.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
       ctx.beginPath();
       ctx.roundRect(4, 4, W - 8, H - 8, text.length > 42 ? 24 : H / 2);
       ctx.fillStyle = sheen;
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = '600 42px Arial';
+      ctx.font = '400 45px Arial';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
       ctx.shadowBlur = 7;
       ctx.shadowOffsetY = 3;
@@ -83,7 +83,7 @@ export function immersiveKitchen({
       ctx.textBaseline = 'middle';
       if (text.length > 42) {
         const split = text.lastIndexOf(' ', Math.ceil(text.length / 2));
-        ctx.font = '600 35px Arial';
+        ctx.font = '400 36px Arial';
         ctx.fillText(text.slice(0, split), W / 2, H / 2 - 22, W - 145);
         ctx.fillText(text.slice(split + 1), W / 2, H / 2 + 22, W - 145);
         ctx.fillText('×', W - 56, H / 2);
@@ -91,7 +91,7 @@ export function immersiveKitchen({
         ctx.fillText(text, W / 2, H / 2, W - 25);
         if (lit && text) {
           const length = Math.min(W - 25, ctx.measureText(text).width);
-          ctx.fillRect((W - length) / 2, H / 2 + 33, length, 3);
+          ctx.fillRect((W - length) / 2, H / 2 + 34, length, 2);
         }
       }
       ctx.restore();

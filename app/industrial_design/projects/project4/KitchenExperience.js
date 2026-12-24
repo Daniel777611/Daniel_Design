@@ -5,7 +5,7 @@ import Image from 'next/image';
 import styles from './KitchenExperience.module.css';
 
 const source = '/projects/industrial_design/project4/experience';
-const roomUrl = source + '/index.html?v=11';
+const roomUrl = source + '/index.html?v=12';
 
 export default function KitchenExperience() {
   const [active, setActive] = useState(false);

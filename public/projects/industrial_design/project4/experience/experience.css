@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
-  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   color: #fff;
-  --ink-shadow: 0 1px 3px #000c, 0 2px 9px #0007;
+  --ink-shadow: 0 1px 2px #0009, 0 2px 6px #0005;
   --edge: clamp(16px, 2vw, 32px);
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
@@ -24,8 +24,8 @@ body {
 /* Keep the white labels legible near bright windows without darkening the whole scene. */
 body {
   isolation: isolate;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 400;
   line-height: 1.4;
   text-shadow: var(--ink-shadow);
   --nav-height: calc(var(--top) + 40px);
@@ -74,7 +74,7 @@ svg {
   filter: drop-shadow(0 1px 2px #000c);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.75;
+  stroke-width: 1.55;
   flex-shrink: 0;
 }
 [hidden] {
@@ -97,10 +97,13 @@ svg {
    through the controls. No outline or nested panes on individual items. */
 .hud {
   border-radius: 999px;
-  background: linear-gradient(150deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 3%) 52%, rgb(255 255 255 / 6%));
-  -webkit-backdrop-filter: blur(3px) saturate(105%) brightness(0.92);
-  backdrop-filter: blur(3px) saturate(105%) brightness(0.92);
-  box-shadow: 0 3px 14px rgb(0 0 0 / 10%);
+  background: linear-gradient(155deg, rgb(255 255 255 / 22%), rgb(255 255 255 / 8%) 55%, rgb(255 255 255 / 14%));
+  -webkit-backdrop-filter: blur(5px) saturate(108%) brightness(0.68);
+  backdrop-filter: blur(5px) saturate(108%) brightness(0.68);
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 12%),
+    0 6px 18px rgb(0 0 0 / 17%),
+    inset 0 4px 9px -6px rgb(255 255 255 / 44%);
 }
 button.hud {
   min-height: var(--size);
@@ -109,10 +112,13 @@ button.hud {
 button:active:not(:disabled) {
   scale: 0.97;
 }
+nav button[aria-pressed='true'] {
+  background-color: rgb(255 255 255 / 15%);
+}
 nav button[aria-pressed='true'] span,
 #inspect[aria-pressed='true'] span {
   text-decoration: underline;
-  text-decoration-thickness: 1.5px;
+  text-decoration-thickness: 1px;
   text-underline-offset: 6px;
 }
 @media (hover: hover) {
@@ -154,8 +160,9 @@ nav {
   gap: 2px;
 }
 nav button {
+  border-radius: 999px;
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 17px;
   white-space: nowrap;
 }
 nav button svg {
@@ -170,7 +177,7 @@ nav button svg {
   padding: 0 19px 0 23px;
   gap: 16px;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
 }
 #interact svg {
   width: 17px;
@@ -222,19 +229,20 @@ nav button svg {
   display: flex;
   align-items: flex-start;
   max-width: min(318px, calc(100% - 2 * var(--edge)));
-  font-size: 13px;
+  font-size: 14px;
 }
 #station-copy {
   padding: 13px 0 14px 17px;
 }
 #station-copy strong {
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
   letter-spacing: -0.025em;
 }
 #station-copy p {
   margin: 4px 0 0;
-  font-weight: 500;
   line-height: 1.45;
+  text-wrap: balance;
 }
 #toggle-note {
   flex: 0 0 42px;
@@ -252,13 +260,13 @@ body:has(#instructions:not([hidden]), #notice.show) #station-note {
   right: var(--edge);
   width: min(320px, calc(100% - 32px));
   padding: 20px 22px 22px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
-  font-weight: 500;
+  text-wrap: pretty;
 }
 #instructions p {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   margin: 0 0 6px;
   letter-spacing: -0.03em;
 }
@@ -267,7 +275,7 @@ body:has(#instructions:not([hidden]), #notice.show) #station-note {
 }
 kbd {
   color: inherit;
-  font-weight: 700;
+  font-weight: 500;
   font-size: 1em;
 }
 #loading,
@@ -287,8 +295,8 @@ kbd {
 #loading,
 #notice {
   border-radius: 20px;
-  -webkit-backdrop-filter: blur(4px) saturate(105%) brightness(0.84);
-  backdrop-filter: blur(4px) saturate(105%) brightness(0.84);
+  -webkit-backdrop-filter: blur(6px) saturate(108%) brightness(0.61);
+  backdrop-filter: blur(6px) saturate(108%) brightness(0.61);
 }
 #loading {
   top: 48%;
@@ -380,7 +388,7 @@ kbd {
   }
   body {
     --nav-height: calc(var(--top) + 94px);
-    font-size: 13px;
+    font-size: 14px;
   }
   nav {
     top: 54px;
@@ -417,7 +425,7 @@ kbd {
   #interact {
     padding-inline: 16px;
     gap: 9px;
-    font-size: 13px;
+    font-size: 14px;
   }
   #vr {
     padding: 0 12px;
@@ -466,11 +474,11 @@ kbd {
     max-width: 30vw;
   }
   #station-copy {
-    font-size: 12px;
+    font-size: 13px;
     padding: 10px 0 11px 14px;
   }
   #station-copy strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   #instructions,
   #notice {
@@ -482,7 +490,7 @@ kbd {
   }
   #interact {
     padding-inline: 13px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 @media (max-height: 410px) {
@@ -500,10 +508,10 @@ kbd {
 
 @media (max-width: 365px) {
   nav button {
-    font-size: 12px;
+    font-size: 13px;
   }
   #interact {
-    font-size: 12px;
+    font-size: 13px;
     padding-inline: 11px;
     gap: 5px;
   }
