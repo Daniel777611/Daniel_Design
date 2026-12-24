@@ -361,14 +361,14 @@ export default function Project1() {
 
             {/* Video Section */}
             <section className={styles.videoSection}>
-                <video ref={videoRef} id="project1Video" autoPlay 
+                <video poster="/reel/Zo-1.webp" ref={videoRef} id="project1Video" autoPlay
                 loop 
                 muted 
                 playsInline 
                 controls 
               
                 className={styles.video}>
-                    <source src="https://danieldesignvideo.org/videos/Zo.mp4" type="video/mp4" />
+                    <source src="/reel/Zo-1.mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                 </video>
                 <button className={styles.fullscreenButton} onClick={playFullScreen}>

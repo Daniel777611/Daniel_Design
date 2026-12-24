@@ -288,7 +288,7 @@ export default function Project3() {
 
             {/* Video Section */}
             <section className={styles.videoSection}>
-                <video
+                <video poster="/reel/Annship_webe-1.webp"
                     ref={videoRef}
                     id="project3Video"
                     autoPlay
@@ -298,7 +298,7 @@ export default function Project3() {
                     
                     className={styles.video}
                 >
-                    <source src="https://pub-4d02e3e2fa9d453e960151fde48d51ff.r2.dev/videos/Annship_webe.mp4" type="video/mp4" />
+                    <source src="/reel/Annship_webe-1.mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                 </video>
                 
@@ -320,7 +320,7 @@ export default function Project3() {
              {/* Process Video Section 
             <section className={styles.processVideoSection}>
                 <div className={styles.videoWrapper}>
-                    <video className={styles.processVideo} controls>
+                    <video preload="metadata" className={styles.processVideo} controls>
                     <source src="https://danieldesignvideo.org/videos/GuavaUXvideo.mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                     </video>

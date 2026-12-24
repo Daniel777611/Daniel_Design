@@ -28,7 +28,7 @@ export default function HomePage() {
                 
             <Link href="Interactive_design/projects/project1">
                 <div className={styles.bestProjectContainer}>
-                <Image src="/projects/interactive_design/project1/1.jpg" alt="Best Project Cover" className={styles.bestProjectImage} width={1920} height={1080}/>
+                <Image src="/projects/interactive_design/project1/1.jpg" alt="Best Project Cover" priority sizes="(max-width: 1440px) 95vw, 1440px" className={styles.bestProjectImage} width={1920} height={1080}/>
                 </div>
                 </Link>
                 
@@ -44,7 +44,7 @@ export default function HomePage() {
 
                             <Link href="/Interactive_design/projects/project1">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/interactive_design/project1/1.jpg" alt="Project 1 Cover" className={styles.galleryImage} width={800} height={600} />
+                                    <Image src="/projects/interactive_design/project1/1.jpg" alt="Project 1 Cover" sizes="(max-width: 670px) 95vw, 620px" className={styles.galleryImage} width={800} height={600} />
                                     {/*<h3 className={styles.galleryItemTitle}>Project 1</h3>*/}
                                 </div>
                             </Link>
@@ -58,13 +58,13 @@ export default function HomePage() {
 
                             <Link href="/ux_design/projects/xplow" aria-label="XPLOW cloud operations case study">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/ux_design/xplow/boards/01.webp" alt="XPLOW cloud operations case study" className={styles.galleryImage} width={1920} height={1080} unoptimized />
+                                    <Image src="/projects/ux_design/xplow/boards/cover-1.webp" alt="XPLOW cloud operations case study" sizes="(max-width: 670px) 95vw, 620px" className={styles.galleryImage} width={1920} height={1080} unoptimized />
                                 </div>
                             </Link>
 
                             <Link href="Interactive_design/projects/project3">
                                 <div className={styles.galleryItem}>
-                                    <Image src="/projects/interactive_design/project3/1.jpg" alt="Project 3 Cover" className={styles.galleryImage} width={800} height={600} />
+                                    <Image src="/projects/interactive_design/project3/1.jpg" alt="Project 3 Cover" sizes="(max-width: 670px) 95vw, 620px" className={styles.galleryImage} width={800} height={600} />
                                     {/*<h3 className={styles.galleryItemTitle}>Project 3</h3>*/}
                                 </div>
                             </Link>

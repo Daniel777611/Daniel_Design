@@ -662,7 +662,7 @@ export default function Project1() {
                         className={styles.videoContainer}
                         onMouseMove={handleVideoMouseMove}
                     >
-                        <video 
+                        <video preload="metadata"
                             ref={videoRef}
                             className={styles.processVideo} 
                             onClick={handleVideoClick}

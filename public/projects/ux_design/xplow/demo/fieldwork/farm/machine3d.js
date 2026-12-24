@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { MeshoptDecoder } from '/projects/industrial_design/project4/experience/vendor/meshopt_decoder.js';
 import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
 import { keyShotSurfaceMaterial } from './keyshot-materials.js';
 import { loadKeyShotLighting } from './keyshot-lighting.js';
 
-const modelUrl = new URL('../assets/murobotix/eelite-keyshot.glb', import.meta.url);
+const modelUrl = new URL('../assets/murobotix/eelite-keyshot-packed1.glb', import.meta.url);
 const frontTurnUrl = new URL('../assets/murobotix/eelite-front-turn.glb', import.meta.url);
 const sourceOrigin = new THREE.Vector3(951.3096,-476.182,5.6367);
 const sourceScale = 3.4/(2893.517+994.409);
@@ -118,12 +119,10 @@ async function fetchModelBuffer(url) {
 }
 
 async function loadVehicleModel(vehicleUrl) {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const sourceAssembly = vehicleUrl.pathname.endsWith('.gltf');
   if (!sourceAssembly && !vehicleUrl.pathname.endsWith('.gz')) return loader.loadAsync(vehicleUrl.href);
 
-  const { MeshoptDecoder } = await import('../vendor/three/meshopt_decoder.module.js');
-  loader.setMeshoptDecoder(MeshoptDecoder);
   const directory = new URL('.', vehicleUrl).href;
   if (!sourceAssembly) {
     const model = await fetchModelBuffer(vehicleUrl);

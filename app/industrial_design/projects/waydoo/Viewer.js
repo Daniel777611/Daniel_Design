@@ -20,9 +20,14 @@ export default function Viewer({item}){
     const controller=new AbortController();
     const signal=controller.signal;
     stage('loading'); explode(false); setFoil('down');
-    import('./studio').then(async ({mount})=>{
+    // Download the chosen model while Three.js initializes. Abort both on a switch.
+    const asset = fetch(files+model+'.glb?v=exterior2',{signal}).then(response=>{
+      if(!response.ok)throw new Error('Model '+response.status);
+      return response.arrayBuffer();
+    });
+    Promise.all([import('./studio'),asset]).then(async ([{mount},bytes])=>{
       if(signal.aborted) return;
-      const session=await mount(host.current, files, model, signal, ()=>stage('error'));
+      const session=await mount(host.current, files, model, bytes, signal, ()=>stage('error'));
       if(!signal.aborted){engine.current=session;stage('ready')}
     }).catch(e=>{ if(!signal.aborted){console.warn('Model unavailable',e);stage('error')} });
     return ()=>{controller.abort();engine.current=null};

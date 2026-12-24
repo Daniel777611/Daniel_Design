@@ -1,7 +1,7 @@
 import { immersiveKitchen } from './vr.js?v=4';
 import * as T from 'three';
-import { studio } from './studio.js?v=4';
-import { buildKitchen } from './scene.js?v=5';
+import { loadProbe, studio } from './studio.js?v=6';
+import { buildKitchen } from './scene.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'),
@@ -15,13 +15,24 @@ renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.91;
+// No point light in this room casts a shadow. Keep a single bounded light
+// loop rather than expanding the whole PBR shader once per lamp. A lamp
+// outside its attenuation radius contributes exactly zero.
+const lights = T.ShaderChunk.lights_fragment_begin;
+const pointLoop = lights.slice(lights.indexOf('#pragma unroll_loop_start'), lights.indexOf('#pragma unroll_loop_end') + '#pragma unroll_loop_end'.length);
+if (pointLoop.includes('getPointLightInfo')) {
+  T.ShaderChunk.lights_fragment_begin = lights.replace(pointLoop, pointLoop
+    .replace(/#pragma unroll_loop_(start|end)/g, '')
+    .replaceAll('UNROLLED_LOOP_INDEX', '0')
+    .replace('RE_Direct( directLight', 'if (directLight.visible) RE_Direct( directLight'));
+}
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(40, 1, 0.025, 32);
 camera.rotation.order = 'YXZ';
 camera.filmGauge = 36;
-const kitchen = await buildKitchen();
+const [kitchen, probe] = await Promise.all([buildKitchen(), loadProbe(renderer)]);
 scene.add(kitchen.world);
-const view = studio(renderer, scene, camera, kitchen);
+const view = studio(renderer, scene, camera, kitchen, probe);
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
   eye = 1.67;
 const keys = new Set(),
@@ -273,11 +284,13 @@ function sendToPrep() {
   dirty = shadowDirty = true;
   say('The same drawer slides through to the prep side.');
 }
-function showFocus() {
+let focusAt = -Infinity;
+function showFocus(sample = true) {
   const hideDetails = station !== stations.wash || !!route.length || !!vr?.active;
   if (inspect.hidden !== hideDetails) inspect.hidden = hideDetails;
-  focus = manual && !route.length && !vr?.active ? atPointer() : undefined;
-  cursor.dataset.active = String(!!focus);
+  if (!manual || route.length || vr?.active) focus = undefined;
+  else if (sample) focus = atPointer();
+  if (cursor.dataset.active !== String(!!focus)) cursor.dataset.active = String(!!focus);
   if (route.length)
     return present('Walking to the ' + station.name.toLowerCase(), 'Drag the view to stop here.', '');
   const drawer = station?.drawer
@@ -381,8 +394,8 @@ addEventListener('keydown', (e) => {
   }
   if (codes.has(e.code)) {
     e.preventDefault();
+    if (!keys.has(e.code)) clearRoute();
     keys.add(e.code);
-    clearRoute();
   }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -400,7 +413,11 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 7) clearRoute();
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= 7) {
+    clearRoute();
+    drag.moved = true;
+  }
+  dirty = true;
   yaw -= ((e.clientX - drag.x) * 1.34) / Math.max(innerWidth, innerHeight);
   pitch -= ((e.clientY - drag.y) * 1.34) / Math.max(innerWidth, innerHeight);
   pitch = T.MathUtils.clamp(pitch, -1.1, 0.65);
@@ -409,7 +426,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) {
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 7) {
     const feature = atPointer(e.clientX, e.clientY);
     if (route.length) clearRoute();
     else {
@@ -490,6 +507,7 @@ document.addEventListener('visibilitychange', () => {
   keys.clear();
   release();
 });
+let refineAt = 0, lastShadow = -Infinity;
 function render(now, frame) {
   if (document.hidden && !vr.active) return;
   const dt = Math.min(0.14, last === undefined ? 1 / 60 : (now - last) / 1000);
@@ -505,7 +523,11 @@ function render(now, frame) {
     return;
   }
   const moving = keys.size || moveX || moveY || route.length;
-  if (!moving && !dirty && !kitchen.animating) return;
+  const changing = !!moving || !!drag?.moved || kitchen.movingParts;
+  const active = changing || kitchen.animating;
+  if (!active && !dirty && (!refineAt || now < refineAt)) return;
+  refineAt = active ? now + 100 : 0;
+  const refreshFocus = (dirty && !drag) || now - focusAt >= 70 || !active;
   dirty = false;
   if (route.length) {
     const goal = route[0],
@@ -538,12 +560,15 @@ function render(now, frame) {
   }
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
   camera.updateMatrixWorld();
-  renderer.shadowMap.needsUpdate = shadowDirty || kitchen.movingParts;
-  shadowDirty = false;
+  const updateShadow = shadowDirty || kitchen.movingParts;
+  renderer.shadowMap.needsUpdate = updateShadow && (!kitchen.movingParts || now - lastShadow >= 42);
+  if (renderer.shadowMap.needsUpdate) lastShadow = now;
+  shadowDirty = kitchen.movingParts;
   kitchen.update(dt, t);
   kitchen.world.updateMatrixWorld();
-  showFocus();
-  view.render();
+  if (refreshFocus) focusAt = now;
+  showFocus(refreshFocus);
+  view.render(now, active, changing);
 }
 vr = immersiveKitchen({
   renderer,
@@ -568,6 +593,7 @@ vr = immersiveKitchen({
   interact,
   clearRoute,
 });
+await view.prepare?.();
 render(performance.now());
 renderer.setAnimationLoop(render);
 canvas.dataset.ready = 'true';

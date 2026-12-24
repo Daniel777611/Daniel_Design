@@ -9,6 +9,7 @@ import { createPortfolioTablet } from './portfolio-tablet.js';
 import { parcelLayout, parcelLabels, zoneIds } from '../../parcel-layout.mjs';
 import { cabOperationalReadouts } from './hmi-paint.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { MeshoptDecoder } from '/projects/industrial_design/project4/experience/vendor/meshopt_decoder.js';
 import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
 import { setupFarmXR } from './xr3d.js';
 import { buildAfsRoute, continueFleetPreview, createFleetPreview, distanceForWork, sampleAfsRoute,
@@ -207,10 +208,10 @@ function tabletMesh() {
 
 async function loadPackagedValley() {
   try {
-    const asset = new URL('../assets/farm/xplow-unreal-valley.glb',import.meta.url);
+    const asset = new URL('../assets/farm/xplow-unreal-valley-packed1.glb',import.meta.url);
     const house = new URL('../assets/farm/dusk/riverhouse-ue.glb',import.meta.url);
     const [{scene:packed},lodge] = await Promise.all([
-      new GLTFLoader().loadAsync(asset.href),
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(asset.href),
       new GLTFLoader().loadAsync(house.href).catch(()=>null),
     ]);
     packed.updateMatrixWorld(true);

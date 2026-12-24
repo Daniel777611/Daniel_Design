@@ -87,7 +87,7 @@ export default function Contact() {
             {/* Video Section */}
             <section className={styles.videoSection}>
                 <div className={styles.videoContainer}>
-                    <video
+                    <video preload="metadata"
                         ref={videoRef}
                         id="portfolioVideo"
                         controls

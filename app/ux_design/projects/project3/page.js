@@ -630,7 +630,7 @@ export default function Project3() {
 
             {/* Video Section */}
             <section className={styles.videoSection}>
-                <video
+                <video poster="/reel/GuavaH-1.webp"
                     ref={headerVideoRef}
                     id="project3Video"
                     autoPlay
@@ -640,7 +640,7 @@ export default function Project3() {
                     
                     className={styles.video}
                 >
-                    <source src="https://danieldesignvideo.org/videos/GuavaH.mp4" type="video/mp4" />
+                    <source src="/reel/GuavaH-1.mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                 </video>
                 <button
@@ -682,7 +682,7 @@ export default function Project3() {
                         className={styles.videoContainer}
                         onMouseMove={handleVideoMouseMove}
                     >
-                        <video 
+                        <video preload="metadata"
                             ref={videoRef}
                             className={styles.processVideo} 
                             onClick={handleVideoClick}

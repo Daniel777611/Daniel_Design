@@ -22,13 +22,13 @@ export function WaydooCover() {
 }
 
 export function IdaMark() {
-    return <img className={styles.ida} src={cura + '/ida-2026.webp'} width="1080" height="990" alt="IDA Design Awards 2026 · Honorable Mention" />;
+    return <img className={styles.ida} src={cura + '/ida-mark1.webp'} width="1080" height="990" alt="IDA Design Awards 2026 · Honorable Mention" />;
 }
 
 export function CuraCover() {
     return (
         <div className={styles.cura}>
-            <img src={cura + '/01.webp'} alt="Cura Guardian Sling and companion app" width="1440" height="810" loading="lazy" />
+            <img src={cura + '/cover-1.webp'} alt="Cura Guardian Sling and companion app" width="1440" height="810" loading="lazy" />
             <IdaMark />
         </div>
     );
@@ -41,7 +41,7 @@ export function IndigoMark() {
 export function PhytekCover() {
     return (
         <div className={styles.phytek}>
-            <img src="/projects/interactive_design/project2/1.jpg" width="1920" height="1080" alt="PHYTEK precision hand rehab system" loading="lazy" />
+            <img src="/projects/interactive_design/project2/cover-1.webp" width="1920" height="1080" alt="PHYTEK precision hand rehab system" loading="lazy" />
             <IndigoMark />
         </div>
     );

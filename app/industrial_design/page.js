@@ -31,7 +31,7 @@ export default function HomePage() {
                     <em>Flyer EVO · Mass-produced and sold</em>
                     <span className={styles.explore}>Explore in 3D ↗</span>
                 </span>
-                <img src={waydooHero} alt="Waydoo Flyer EVO Master Plus, 75 L Classic Black carbon fiber board" />
+                <img fetchPriority="high" src={waydooHero} alt="Waydoo Flyer EVO Master Plus, 75 L Classic Black carbon fiber board" />
             </Link>
 
             <ProjectGallery />

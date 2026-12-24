@@ -104,7 +104,7 @@ export default function Showroom({ index }) {
     <nav className={s.collection} aria-label="Waydoo products">
       {products.map((p,i)=><Link href={base+'/'+p.slug} prefetch={false} key={p.slug} aria-current={index===i?'page':undefined}>
         <span className={s.index}>{counter(i)}</span>
-        <img src={files+p.models[0][0]+'.webp?v=studio2'} alt=""/>
+        <img src={files+p.models[0][0]+'-thumb1.webp'} alt=""/>
         <span>{p.title}<small>{p.index}</small></span>
       </Link>)}
     </nav>

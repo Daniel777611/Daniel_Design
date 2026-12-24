@@ -155,7 +155,9 @@ function hob(room, material, mesh, box, trim, target) {
   ring.add(flames);
   const pool = new T.PointLight(0x548bff, 0.12, 0.43, 2);
   pool.position.set(x, 1.04, z - 0.158);
-  ring.add(pool);
+  // Keep light count constant so toggling the burner never recompiles the kitchen.
+  pool.intensity = 0;
+  hob.add(pool);
   const steam = new T.Group();
   ring.add(steam);
   const mist = document.createElement('canvas');
@@ -195,7 +197,7 @@ function hob(room, material, mesh, box, trim, target) {
       trimDial.rotation.y = 0;
     },
     tick(t) {
-      if (!ring.visible) return;
+      if (!ring.visible) { pool.intensity = 0; return; }
       pool.intensity = 0.203 + 0.013 * Math.sin(t * 19);
       for (let i = 0; i < flames.count; i++) {
         const a = (i * Math.PI * 2) / flames.count;

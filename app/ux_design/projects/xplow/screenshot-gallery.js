@@ -136,7 +136,7 @@ export default function ScreenshotGallery({ boards, name }) {
                 <figure key={board.id} id={board.id} className={caseStyles.imageContainer}>
                     <h2 className={styles.visuallyHidden}>{board.title}</h2>
                     <button type="button" className={styles.boardButton} onClick={event => showBoard(index, event.currentTarget)} aria-label={`Enlarge ${board.title}`}>
-                        <Image src={board.src} alt={board.alt} width={board.width || 3840} height={board.height || 2160} className={caseStyles.projectImage} loading={index === 0 ? 'eager' : 'lazy'} unoptimized />
+                        <Image src={board.src} alt={board.alt} width={board.width || 3840} height={board.height || 2160} className={caseStyles.projectImage} loading="lazy" fetchPriority="low" unoptimized />
                     </button>
                     <figcaption className={styles.visuallyHidden}>{board.transcript}</figcaption>
                 </figure>

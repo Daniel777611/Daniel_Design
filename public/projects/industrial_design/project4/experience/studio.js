@@ -1,5 +1,38 @@
 import * as T from 'three';
 
+// Pre-filtered from this room with the island hidden. One 256px cube-UV atlas
+// replaces six camera renders and the PMREM blur chain on every visit.
+// RGB planes store half-floats with the lowest four mantissa bits omitted.
+export async function loadProbe(renderer) {
+  if (!renderer.extensions.has('EXT_color_buffer_float') || !window.DecompressionStream) return;
+  try {
+    const res = await fetch('./room-1.bin.gz');
+    if (!res.ok) return;
+    // Some servers attach Content-Encoding and the browser inflates it first.
+    const bytes = await res.arrayBuffer();
+    const src = new Uint8Array(bytes.byteLength === 6 * 768 * 1024
+      ? bytes
+      : await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const n = 768 * 1024;
+    if (src.length !== 6 * n) return;
+    const rgba = new Uint16Array(4 * n);
+    for (let i = 0; i < n; i++) {
+      rgba[4*i] = (src[i] << 12) | (src[i+3*n] << 4);
+      rgba[4*i+1] = (src[i+n] << 12) | (src[i+4*n] << 4);
+      rgba[4*i+2] = (src[i+2*n] << 12) | (src[i+5*n] << 4);
+      rgba[4*i+3] = 0x3c00;
+    }
+    const map = new T.DataTexture(rgba, 768, 1024, T.RGBAFormat, T.HalfFloatType);
+    map.mapping = T.CubeUVReflectionMapping;
+    map.magFilter = map.minFilter = T.LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  } catch {
+    // Older browsers or a missing atlas can still capture the live room.
+    return undefined;
+  }
+}
+
 // Capture the actual windows and joinery once, without the island reflecting itself.
 function lightProbe(renderer, scene, kitchen) {
   const pmrem = new T.PMREMGenerator(renderer);
@@ -93,7 +126,7 @@ function floorMirror(renderer, scene, camera, { floor, shadows }) {
   };
   return {
     resize(w, h) {
-      const factor = Math.min(0.55, 880 / Math.max(w, h));
+      const factor = Math.min(0.46, 720 / Math.max(w, h));
       target.setSize(Math.max(1, Math.round(w * factor)), Math.max(1, Math.round(h * factor)));
     },
     render() {
@@ -179,7 +212,7 @@ const finishShader =
  }
 `;
 
-export function studio(renderer, scene, camera, kitchen) {
+export function studio(renderer, scene, camera, kitchen, probe) {
   // Keep the physical camera and material maps on devices without HDR targets.
   if (!renderer.extensions.has('EXT_color_buffer_float')) {
     const bounce = new T.HemisphereLight(0xfaffff, 0xb5977b, 1.32);
@@ -191,7 +224,10 @@ export function studio(renderer, scene, camera, kitchen) {
       },
     };
   }
-  lightProbe(renderer, scene, kitchen);
+  if (probe) {
+    scene.environment = probe;
+    scene.environmentIntensity = 0.76;
+  } else lightProbe(renderer, scene, kitchen);
   roomReflections(kitchen.island);
   const mirror = floorMirror(renderer, scene, camera, kitchen);
   const gl = renderer.getContext();
@@ -228,23 +264,67 @@ export function studio(renderer, scene, camera, kitchen) {
   }
   const ao = pass(occlusionShader),
     finish = pass(finishShader);
+  // Reuse a separate, single-sample render surface in motion. Keep the full
+  // resolution, multisampled frame for stills and detailed inspection.
+  const motion = new T.WebGLRenderTarget(1, 1, {
+    type: T.HalfFloatType,
+    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+  });
+  const smallAO = shading.clone();
+  let lastMirror = -Infinity, lastFrame = 0, level = 1, slow = 0, fast = 0;
+  function sizeMotion() {
+    const {width, height} = renderer.domElement;
+    const scale = Math.min(1, [0.62, 0.82, 1][level], Math.sqrt([440000,820000,1500000][level] / (width * height)));
+    const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
+    motion.setSize(w, h);
+    smallAO.setSize(Math.ceil(w / 3), Math.ceil(h / 3));
+  }
   return {
+    async prepare() {
+      // Submit all material programs together, including hidden drawer interiors.
+      // Use the same linear HDR output as render() to avoid duplicate variants.
+      renderer.setRenderTarget(frame);
+      const ready = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await ready;
+    },
     resize() {
       const { width: w, height: h } = renderer.domElement;
       mirror.resize(w, h);
       frame.setSize(w, h);
       shading.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
-      uniforms.pixel.value.set(1 / w, 1 / h);
+      sizeMotion();
+      lastMirror = -Infinity;
       uniforms.film.value.set(
         2 / camera.projectionMatrix.elements[0],
         2 / camera.projectionMatrix.elements[5],
       );
     },
-    render() {
-      mirror.render();
-      renderer.setRenderTarget(frame);
+    render(now, active, changing) {
+      if (active && lastFrame && now - lastFrame < 150) {
+        const ms = now - lastFrame;
+        slow = ms > 24 ? slow + 3 : Math.max(0, slow - 1);
+        fast = ms < 19 ? fast + 1 : 0;
+        if ((slow >= 9 && level > 0) || (fast >= 100 && level < 2)) {
+          level += slow >= 9 ? -1 : 1;
+          slow = fast = 0;
+          sizeMotion();
+        }
+      }
+      lastFrame = active ? now : 0;
+      // The floor reflection does not change while only the water is running.
+      if (!active || lastMirror < 0 || (changing && now - lastMirror >= 55)) {
+        mirror.render();
+        lastMirror = now;
+      }
+      const color = active ? motion : frame, shade = active ? smallAO : shading;
+      uniforms.sceneDepth.value = color.depthTexture;
+      uniforms.radiance.value = color.texture;
+      uniforms.shading.value = shade.texture;
+      uniforms.pixel.value.set(1 / color.width, 1 / color.height);
+      renderer.setRenderTarget(color);
       renderer.render(scene, camera);
-      renderer.setRenderTarget(shading);
+      renderer.setRenderTarget(shade);
       renderer.render(ao, screenCamera);
       renderer.setRenderTarget(null);
       renderer.render(finish, screenCamera);

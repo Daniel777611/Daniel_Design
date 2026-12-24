@@ -11,6 +11,27 @@ export default function KitchenExperience() {
   const dialog = useRef(null);
   const frame = useRef(null);
   const entry = useRef(null);
+  const warmed = useRef(false);
+
+  function warmRoom() {
+    if (warmed.current || navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType)) return;
+    warmed.current = true;
+    // Keep 3D off the research page's critical path. Warm the browser cache
+    // only once someone points at or tabs to the entrance.
+    for (const href of [
+      source + '/index.html?v=6',
+      source + '/island.glb?v=5',
+      source + '/room-1.bin.gz',
+      '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.core.js',
+      '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js',
+    ]) {
+      const hint = document.createElement('link');
+      hint.rel = 'prefetch';
+      hint.href = href;
+      hint.onload = hint.onerror = () => hint.remove();
+      document.head.append(hint);
+    }
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -47,6 +68,8 @@ export default function KitchenExperience() {
       <button
         type="button"
         ref={entry}
+        onPointerEnter={e => { if (e.pointerType === 'mouse') warmRoom(); }}
+        onFocus={e => { if (e.target.matches(':focus-visible')) warmRoom(); }}
         onClick={() => setActive(true)}
         className={styles.launch}
         aria-label="Enter kitchen"
@@ -73,7 +96,7 @@ export default function KitchenExperience() {
         >
           <iframe
             ref={frame}
-            src={source + '/index.html?v=5'}
+            src={source + '/index.html?v=6'}
             allow="xr-spatial-tracking; fullscreen"
             title="Explore FridgeIsland in first person"
             allowFullScreen

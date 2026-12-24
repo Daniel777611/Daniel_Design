@@ -34,7 +34,7 @@ export default function XplowPage() {
                 <section className={caseStyles.processVideoSection} aria-label="MUROBOTIX product film">
                     <div className={caseStyles.videoWrapper}>
                         <div className={`${caseStyles.videoContainer} ${styles.videoContainer}`}>
-                            <video className={caseStyles.processVideo} controls playsInline preload="metadata" poster="/projects/ux_design/xplow/promo.webp" aria-label="MUROBOTIX product film">
+                            <video className={caseStyles.processVideo} controls playsInline preload="none" poster="/projects/ux_design/xplow/promo.webp" aria-label="MUROBOTIX product film">
                                 <source src={promoUrl} type="video/mp4" />
                                 <a href={promoUrl}>Open the MUROBOTIX product film</a>
                             </video>

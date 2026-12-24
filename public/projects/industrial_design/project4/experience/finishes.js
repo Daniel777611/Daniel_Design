@@ -241,7 +241,9 @@ export function islandFinishes(flowTime, flowAmount) {
             (sink ? bowl : enamel) + '\n#include <opaque_fragment>',
           );
       };
-      m.customProgramCacheKey = () => kind;
+      // Only shader variants need distinct programs. Color and roughness are uniforms.
+      const program = sink || tap ? kind : polish ? 'brushed' : surface === powder ? 'powder' : kind;
+      m.customProgramCacheKey = () => program;
       cache.set(kind, m);
     }
     mesh.material = cache.get(kind);

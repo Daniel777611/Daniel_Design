@@ -1,6 +1,6 @@
 import localFont from "next/font/local";
 import "./globals.css";
-import ScrollAnimations from "./components/ScrollAnimations";
+import MediaVisibility from "./components/MediaVisibility";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -24,7 +24,7 @@ export default function RootLayout({ children }) {
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ScrollAnimations />
+        <MediaVisibility />
         {children}
       </body>
     </html>

@@ -296,7 +296,7 @@ export default function Project3() {
 
             {/* Video Section */}
             <section className={styles.videoSection}>
-                <video
+                <video poster="/reel/Illuminated_Distance-1.webp"
                     ref={videoRef}
                     id="project3Video"
                     autoPlay
@@ -306,7 +306,7 @@ export default function Project3() {
                     
                     className={styles.video}
                 >
-                    <source src="https://danieldesignvideo.org/videos/Illuminated_Distance.mp4" type="video/mp4" />
+                    <source src="/reel/Illuminated_Distance-1.mp4" type="video/mp4" />
                     Your browser does not support the video tag.
                 </video>
                 <button

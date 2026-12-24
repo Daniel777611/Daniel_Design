@@ -1,5 +1,5 @@
-import { islandFinishes, roomFinishes } from './finishes.js?v=5';
-import { furnish, porcelainMaps } from './interior.js?v=4';
+import { islandFinishes, roomFinishes } from './finishes.js?v=6';
+import { furnish, porcelainMaps } from './interior.js?v=6';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/meshopt_decoder.js';
 import * as T from 'three';
@@ -325,7 +325,7 @@ export async function buildKitchen() {
     loader.loadAsync('./island.glb?v=5'),
     surfaces('calacatta'),
     textureLoader.loadAsync('./walnut.webp'),
-    textureLoader.loadAsync('./garden.webp'),
+    textureLoader.loadAsync('./garden-2.webp'),
   ]);
   walnut.colorSpace = garden.colorSpace = T.SRGBColorSpace;
   walnut.wrapS = walnut.wrapT = T.RepeatWrapping;
