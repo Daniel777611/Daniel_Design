@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>FridgeIsland · Step inside</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="experience.css?v=5" />
+    <link rel="stylesheet" href="experience.css?v=6" />
     <script type="importmap">
       { "imports": { "three": "/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js" } }
     </script>
@@ -24,10 +24,10 @@
     <link rel="modulepreload" href="./vendor/RoundedBoxGeometry.js" />
     <link rel="modulepreload" href="./scene.js?v=8" />
     <link rel="modulepreload" href="./interior.js?v=6" />
-    <link rel="modulepreload" href="./experience.js?v=8" />
+    <link rel="modulepreload" href="./experience.js?v=9" />
     <link rel="modulepreload" href="./studio.js?v=7" />
     <link rel="modulepreload" href="./finishes.js?v=7" />
-    <link rel="modulepreload" href="./vr.js?v=5" />
+    <link rel="modulepreload" href="./vr.js?v=6" />
     <style>
       #room:not([data-ready]) { visibility: hidden; }
       body:has(#room:not([data-ready])) { background: #ede9e3 url('./intro-1.webp') center / cover; }
@@ -36,11 +36,11 @@
   <body>
     <canvas id="room" aria-label="First person FridgeIsland kitchen"></canvas>
     <header>
-      <button class="glass" id="exit" aria-label="Exit kitchen" type="button">
+      <button class="hud" id="exit" aria-label="Exit kitchen" type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg
         ><span>Exit kitchen</span>
       </button>
-      <nav class="glass" aria-label="Explore the island">
+      <nav class="hud" aria-label="Explore the island">
         <button data-station="storage" aria-pressed="false">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path d="M3 8h18l-2 12H5L3 8zM7 8l4-5m6 5-4-5M9 12l.5 4m5.5-4-.5 4" /></svg
@@ -68,7 +68,7 @@
         </button>
       </nav>
       <div class="tools">
-        <button id="vr" class="glass" hidden aria-label="Enter VR">
+        <button id="vr" class="hud" hidden aria-label="Enter VR">
           <svg aria-hidden="true" viewBox="0 0 24 24">
             <path
               d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4l-3-3h-2l-3 3H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm2 5h2m8 0h2"
@@ -78,7 +78,7 @@
         </button>
         <button
           id="help"
-          class="glass icon"
+          class="hud icon"
           aria-label="Show controls"
           aria-controls="instructions"
           aria-expanded="false"
@@ -89,14 +89,14 @@
             />
           </svg>
         </button>
-        <button id="fullscreen" class="glass icon" aria-label="Toggle full screen">
+        <button id="fullscreen" class="hud icon" aria-label="Toggle full screen">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
         </button>
       </div>
     </header>
-    <div id="loading" class="glass" role="status">Opening the kitchen…</div>
+    <div id="loading" class="hud" role="status">Opening the kitchen…</div>
     <div id="cursor" aria-hidden="true"></div>
-    <aside id="station-note" class="glass" hidden>
+    <aside id="station-note" class="hud" hidden>
       <div id="station-copy" aria-live="polite" aria-atomic="true">
         <strong></strong><p></p>
       </div>
@@ -108,7 +108,7 @@
         </svg>
       </button>
     </aside>
-    <aside id="instructions" class="glass" hidden>
+    <aside id="instructions" class="hud" hidden>
       <p>One drawer, two sides</p>
       <div>Load groceries at Stock. Push the drawer through and collect them at Prep.</div>
       <div class="desktop-copy">
@@ -121,15 +121,15 @@
         back into view.
       </div>
     </aside>
-    <div id="notice" class="glass" role="status" aria-live="polite"></div>
-    <button id="inspect" class="glass" hidden aria-label="Sink detail" aria-pressed="false">
+    <div id="notice" class="hud" role="status" aria-live="polite"></div>
+    <button id="inspect" class="hud" hidden aria-label="Sink detail" aria-pressed="false">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <circle cx="10" cy="10" r="7" />
         <path d="m16 16 5 5M7 10h6" />
         <path class="plus" d="M10 7v6" /></svg
       ><span>Sink detail</span>
     </button>
-    <div id="rack" class="glass" role="group" aria-label="Load the compact dishwasher" hidden>
+    <div id="rack" class="hud" role="group" aria-label="Load the compact dishwasher" hidden>
       <button id="remove-bowl" aria-label="Remove bowl" type="button" disabled>
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
       </button>
@@ -138,11 +138,11 @@
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
       </button>
     </div>
-    <button id="interact" class="glass" hidden>
+    <button id="interact" class="hud" hidden>
       <span></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
     </button>
-    <div id="joystick" class="glass" role="group" aria-label="Drag to walk"><div id="thumb"></div></div>
-    <button class="glass icon" id="reset" aria-label="Return to entrance and close doors">
+    <div id="joystick" class="hud" role="group" aria-label="Drag to walk"><div id="thumb"></div></div>
+    <button class="hud icon" id="reset" aria-label="Return to entrance and close doors">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7" /></svg>
     </button>
     <script type="module">
@@ -169,7 +169,7 @@
       addEventListener('keydown', (event) => {
         if (event.key === 'Escape') exit.click();
       });
-      import('./experience.js?v=8').catch((error) => {
+      import('./experience.js?v=9').catch((error) => {
         console.error(error);
         const loading = document.getElementById('loading');
         loading.hidden = false;

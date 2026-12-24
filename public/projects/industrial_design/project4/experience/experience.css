@@ -1,7 +1,8 @@
 :root {
   color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-  color: #161616;
+  color: #fff;
+  --ink-shadow: 0 1px 3px #000c, 0 2px 9px #0007;
   --edge: clamp(16px, 2vw, 32px);
   --top: max(var(--edge), env(safe-area-inset-top));
   --bottom: max(var(--edge), env(safe-area-inset-bottom));
@@ -20,8 +21,36 @@ body {
   overflow: hidden;
   background: #f3f3f3;
 }
+/* Feather contrast into the margins without putting a surface behind each control. */
+body {
+  isolation: isolate;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-shadow: var(--ink-shadow);
+  --nav-height: calc(var(--top) + 40px);
+}
+body::before,
+body::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  pointer-events: none;
+}
+body::before {
+  top: 0;
+  height: calc(var(--nav-height) + 76px);
+  background: linear-gradient(to bottom, #0009, #0005 var(--nav-height), transparent);
+}
+body::after {
+  bottom: 0;
+  height: calc(var(--bottom) + 116px);
+  background: linear-gradient(to top, #0009, #0005 calc(var(--bottom) + 36px), transparent);
+}
 button {
   font: inherit;
+  text-shadow: inherit;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
@@ -34,15 +63,15 @@ button {
   gap: 8px;
 }
 button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px #0007;
+  outline: 2px dotted currentColor;
+  outline-offset: -3px;
 }
 svg {
   width: 19px;
   height: 19px;
   fill: none;
   stroke: currentColor;
+  filter: drop-shadow(0 1px 2px #000c);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.75;
@@ -52,6 +81,7 @@ svg {
   display: none !important;
 }
 #room {
+  z-index: -2;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -63,49 +93,27 @@ svg {
 #room.dragging {
   cursor: grabbing;
 }
-/* Only white light on the glass. Lift shadows and soften the image behind
-   it so the same ink reads over the dark island and the sunlit terrace. */
-.glass,
-#thumb,
-nav button[aria-pressed='true'],
-kbd {
-  --lens: rgb(255 255 255 / 0.065);
-  --frost: blur(24px) saturate(0) contrast(0.49) brightness(1.42);
-  background:
-    radial-gradient(ellipse at var(--shine, 25%) -18%, #ffffff29, transparent 62%),
-    linear-gradient(160deg, #ffffff0d, transparent 50%, #ffffff0a), var(--lens);
-  border: 1px solid #ffffff70;
-  border-top-color: #ffffffbc;
-  border-bottom-color: #ffffff52;
-  border-radius: 99px;
-  box-shadow:
-    inset 0 1px 1px #ffffff69,
-    inset 1px 0 1px #ffffff38,
-    inset -1px -1px 1px #ffffff3d,
-    0 1px 3px #00000008,
-    0 5px 18px #0000000a;
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
-  color: #121212;
-  text-shadow: 0 1px 2px #ffffff3d;
-  font-size: 13px;
-  line-height: 1.35;
-  font-weight: 550;
-  letter-spacing: -0.01em;
-}
-button.glass {
+button.hud {
   min-height: var(--size);
   padding-inline: 18px;
-  transition:
-    scale 0.2s,
-    background-color 0.2s;
 }
-button.glass:hover {
-  --lens: rgb(255 255 255 / 0.2);
+button:active:not(:disabled) {
+  scale: 0.97;
 }
-button.glass:active,
-nav button:active {
-  scale: 0.95;
+nav button[aria-pressed='true'] span,
+#inspect[aria-pressed='true'] span {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+@media (hover: hover) {
+  button:hover:not(:disabled) span {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  button:hover:not(:disabled) svg {
+    scale: 1.1;
+  }
 }
 button.icon {
   width: var(--size);
@@ -137,31 +145,13 @@ nav {
   gap: 2px;
 }
 nav button {
-  border: 1px solid transparent;
-  min-height: 38px;
-  border-radius: 32px;
+  min-height: 40px;
   padding: 0 16px;
-  transition: background-color 0.18s;
   white-space: nowrap;
-  text-shadow: inherit;
 }
 nav button svg {
   width: 17px;
   height: 17px;
-}
-nav button[aria-pressed='false']:hover {
-  background: #ffffff32;
-}
-nav button[aria-pressed='true'],
-#thumb,
-#help[aria-expanded='true'] {
-  --lens: rgb(255 255 255 / 0.3);
-  --frost: blur(8px) saturate(0) brightness(1.08);
-  color: #171717;
-  text-shadow: none;
-  box-shadow:
-    inset 0 1px 3px white,
-    0 1px 6px #00000011;
 }
 #interact {
   position: absolute;
@@ -191,8 +181,6 @@ nav button[aria-pressed='true'],
 #rack button {
   height: 40px;
   width: 40px;
-  border-radius: 50%;
-  background: #ffffff4d;
 }
 #rack button:disabled {
   opacity: 0.35;
@@ -224,9 +212,8 @@ nav button[aria-pressed='true'],
   top: calc(var(--top) + 61px);
   display: flex;
   align-items: flex-start;
-  border-radius: 22px;
   max-width: min(318px, calc(100% - 2 * var(--edge)));
-  --frost: blur(28px) saturate(0) contrast(0.42) brightness(1.43);
+  font-size: 13px;
 }
 #station-copy {
   padding: 13px 0 14px 17px;
@@ -237,17 +224,13 @@ nav button[aria-pressed='true'],
 }
 #station-copy p {
   margin: 4px 0 0;
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1.45;
 }
 #toggle-note {
   flex: 0 0 42px;
   width: 42px;
   height: 42px;
-  border-radius: 50%;
-}
-#toggle-note:hover {
-  background: #fff3;
 }
 #toggle-note[aria-expanded='true'] .info,
 #toggle-note[aria-expanded='false'] .dismiss,
@@ -260,13 +243,13 @@ body:has(#instructions:not([hidden]), #notice.show) #station-note {
   right: var(--edge);
   width: min(320px, calc(100% - 32px));
   padding: 20px 22px 22px;
-  border-radius: 26px;
+  font-size: 13px;
   line-height: 1.55;
-  --lens: rgb(255 255 255 / 0.14);
-  --frost: blur(32px) saturate(0) contrast(0.36) brightness(1.41);
+  font-weight: 500;
 }
 #instructions p {
   font-size: 18px;
+  font-weight: 600;
   margin: 0 0 6px;
   letter-spacing: -0.03em;
 }
@@ -274,8 +257,9 @@ body:has(#instructions:not([hidden]), #notice.show) #station-note {
   margin-top: 12px;
 }
 kbd {
-  padding: 2px 6px;
-  font-size: 11px;
+  color: inherit;
+  font-weight: 700;
+  font-size: 1em;
 }
 #loading,
 #notice {
@@ -289,14 +273,30 @@ kbd {
   text-align: center;
   pointer-events: none;
 }
+/* Soft, edgeless shading follows longer copy, including mid-scene alerts. */
+#station-note,
+#instructions,
+#loading,
+#notice {
+  isolation: isolate;
+}
+#station-note:has(#toggle-note[aria-expanded='true'])::before,
+#instructions::before,
+#loading::before,
+#notice.show::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -44px -64px;
+  pointer-events: none;
+  background: radial-gradient(ellipse closest-side, #0009, #0006 55%, transparent);
+}
 #loading {
   top: 48%;
-  border-radius: 24px;
 }
 #notice {
   opacity: 0;
   transition: opacity 0.18s;
-  border-radius: 24px;
 }
 #notice.show {
   opacity: 1;
@@ -314,12 +314,10 @@ kbd {
   pointer-events: none;
 }
 #cursor[data-active='true'] {
-  width: 11px;
-  height: 11px;
-  border: 1px solid #fffc;
-  background: #ffffff27;
-  box-shadow: 0 0 0 3px #ffffff4d;
-  backdrop-filter: blur(3px) saturate(0);
+  width: 9px;
+  height: 9px;
+  background: white;
+  box-shadow: 0 1px 4px #0009;
 }
 #joystick,
 .mobile-copy {
@@ -332,11 +330,24 @@ kbd {
   width: 92px;
   height: 92px;
   touch-action: none;
-  --lens: rgb(255 255 255 / 0.06);
+  filter: drop-shadow(0 1px 3px #000a);
+}
+#joystick::before,
+#joystick::after {
+  content: '';
+  position: absolute;
+  inset: 6% 46%;
+  background: linear-gradient(white, white) center top / 100% 2px no-repeat,
+    linear-gradient(white, white) center bottom / 100% 2px no-repeat;
+}
+#joystick::after {
+  rotate: 90deg;
 }
 #thumb {
   position: absolute;
-  inset: 25px;
+  inset: 34%;
+  background: white;
+  border-radius: 50%;
   pointer-events: none;
 }
 @media (pointer: coarse) {
@@ -366,6 +377,10 @@ kbd {
   :root {
     --edge: 13px;
     --size: 42px;
+  }
+  body {
+    --nav-height: calc(var(--top) + 94px);
+    font-size: 13px;
   }
   nav {
     top: 54px;
@@ -399,9 +414,6 @@ kbd {
     height: 76px;
     left: max(12px, env(safe-area-inset-left));
   }
-  #thumb {
-    inset: 19px;
-  }
   #interact {
     padding-inline: 16px;
     gap: 9px;
@@ -415,9 +427,6 @@ kbd {
   #joystick {
     width: 66px;
     height: 66px;
-  }
-  #thumb {
-    inset: 16px;
   }
   #exit {
     gap: 4px;
@@ -437,6 +446,9 @@ kbd {
   #exit {
     width: 38px;
     padding: 0;
+  }
+  body {
+    --nav-height: calc(var(--top) + 32px);
   }
   nav {
     top: 0;
@@ -468,9 +480,6 @@ kbd {
     width: 74px;
     height: 74px;
   }
-  #thumb {
-    inset: 19px;
-  }
   #interact {
     padding-inline: 13px;
     font-size: 12px;
@@ -478,13 +487,12 @@ kbd {
 }
 @media (max-height: 410px) {
   #instructions {
-    max-height: 65vh;
-    overflow: auto;
+    max-height: min(65vh, calc(100% - var(--nav-height) - var(--bottom) - 66px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-}
-@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
-  .glass {
-    --lens: rgb(255 255 255 / 0.73);
+  #instructions::before {
+    inset: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -494,8 +502,7 @@ kbd {
 }
 
 @media (max-width: 365px) {
-  nav button,
-  nav button[aria-pressed='true'] {
+  nav button {
     font-size: 12px;
   }
   #interact {

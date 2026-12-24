@@ -1,4 +1,4 @@
-import { immersiveKitchen } from './vr.js?v=5';
+import { immersiveKitchen } from './vr.js?v=6';
 import * as T from 'three';
 import { loadProbe, studio } from './studio.js?v=7';
 import { buildKitchen } from './scene.js?v=8';
@@ -680,8 +680,3 @@ $('loading').hidden = true;
 document.addEventListener('pointerdown', (e) => {
   if (!$('instructions').hidden && !e.target.closest('#instructions,#help')) help(false);
 });
-for (const lens of document.querySelectorAll('button.glass,nav'))
-  lens.onpointermove = (e) => {
-    const rect = lens.getBoundingClientRect();
-    lens.style.setProperty('--shine', (100 * (e.clientX - rect.left)) / rect.width + '%');
-  };

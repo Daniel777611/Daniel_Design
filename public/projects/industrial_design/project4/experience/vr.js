@@ -39,29 +39,8 @@ export function immersiveKitchen({
     targetPose = null,
     lastLabel = '',
     session;
-  // WebXR has no CSS backdrop. Sample the view behind the controls into
-  // one tiny, shared texture when they move. No per-eye blur or readback.
-  const frost = new T.WebGLRenderTarget(64, 20, { depthBuffer: true });
-  const lens = new T.PerspectiveCamera(18, 64 / 20, 0.03, 36);
-  let refresh = false;
-  function captureBackdrop() {
-    eyes.getWorldPosition(lens.position);
-    panels.getWorldQuaternion(lens.quaternion);
-    const old = renderer.getRenderTarget();
-    const wasEnabled = xr.enabled;
-    try {
-      rig.visible = false;
-      xr.enabled = false;
-      renderer.setRenderTarget(frost);
-      renderer.render(scene, lens);
-    } finally {
-      renderer.setRenderTarget(old);
-      xr.enabled = wasEnabled;
-      rig.visible = true;
-    }
-    refresh = false;
-  }
-  function glassButton(x, y, width, label, select) {
+  // The planes remain full-size ray targets. Only the label and active mark are visible.
+  function labelButton(x, y, width, label, select) {
     const c = document.createElement('canvas');
     c.width = Math.round(width * 1200);
     c.height = 130;
@@ -70,37 +49,8 @@ export function immersiveKitchen({
     tex.colorSpace = T.SRGBColorSpace;
     const face = new T.Mesh(
       new T.PlaneGeometry(width, 0.108),
-      new T.ShaderMaterial({
-        uniforms: {
-          ink: { value: tex },
-          backdrop: { value: frost.texture },
-          bounds: { value: new T.Vector3(x, y, width) },
-        },
-        vertexShader: `
-          varying vec2 surface;
-          void main(){
-            surface=uv;
-            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-          }
-        `,
-        fragmentShader: `
-          uniform sampler2D ink;
-          uniform sampler2D backdrop;
-          uniform vec3 bounds;
-          varying vec2 surface;
-          void main(){
-            vec4 label=texture2D(ink,surface);
-            if(label.a<.01) discard;
-            vec2 at=.5+(bounds.xy+(surface-.5)*vec2(bounds.z,.108))/vec2(1.47,.458);
-            vec2 dx=vec2(.032,0.), dy=vec2(0.,.096);
-            vec3 light=(4.*texture2D(backdrop,at).rgb+texture2D(backdrop,at+dx).rgb+
-              texture2D(backdrop,at-dx).rgb+texture2D(backdrop,at+dy).rgb+texture2D(backdrop,at-dy).rgb)*.125;
-            float value=dot(light,vec3(.21,.72,.07));
-            vec3 color=vec3(.135+.75*value/(.54+value));
-            gl_FragColor=vec4(mix(color,label.rgb,label.a),smoothstep(.01,.074,label.a));
-            #include <colorspace_fragment>
-          }
-        `,
+      new T.MeshBasicMaterial({
+        map: tex,
         transparent: true,
         toneMapped: false,
         depthWrite: false,
@@ -114,28 +64,26 @@ export function immersiveKitchen({
       const W = c.width,
         H = c.height;
       ctx.clearRect(0, 0, W, H);
-      ctx.beginPath();
-      ctx.roundRect(4, 4, W - 8, H - 8, H / 2);
-      const tint = ctx.createLinearGradient(0, 0, 0, H);
-      tint.addColorStop(0, lit ? '#ffffff9a' : '#ffffff52');
-      tint.addColorStop(0.38, lit ? '#ffffff66' : '#ffffff17');
-      tint.addColorStop(1, lit ? '#ffffff60' : '#ffffff1e');
-      ctx.fillStyle = tint;
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#ffffffbb';
-      ctx.stroke();
-      ctx.fillStyle = '#131313';
-      ctx.font = '600 41px Arial';
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 42px Arial';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 3;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (text.length > 42) {
         const split = text.lastIndexOf(' ', Math.ceil(text.length / 2));
-        ctx.font = '500 35px Arial';
+        ctx.font = '600 35px Arial';
         ctx.fillText(text.slice(0, split), W / 2, H / 2 - 22, W - 145);
         ctx.fillText(text.slice(split + 1), W / 2, H / 2 + 22, W - 145);
         ctx.fillText('×', W - 56, H / 2);
-      } else ctx.fillText(text, W / 2, H / 2, W - 25);
+      } else {
+        ctx.fillText(text, W / 2, H / 2, W - 25);
+        if (lit && text) {
+          const length = Math.min(W - 25, ctx.measureText(text).width);
+          ctx.fillRect((W - length) / 2, H / 2 + 33, length, 3);
+        }
+      }
       tex.needsUpdate = true;
     };
     face.userData.draw(label);
@@ -143,21 +91,21 @@ export function immersiveKitchen({
     buttons.push(face);
     return face;
   }
-  const primary = glassButton(0, 0.135, 0.54, 'Go to stock', activate);
+  const primary = labelButton(0, 0.135, 0.54, 'Go to stock', activate);
   // Share the island destinations with the flat screen and center the row including Exit.
   const destinations = Array.from(document.querySelectorAll('nav [data-station]'));
   const offset = (i) => (i - destinations.length / 2) * 0.201;
   const shortcuts = destinations.map((button, i) => {
     const key = button.dataset.station;
     const label = button.textContent.trim();
-    return { key, label, face: glassButton(offset(i), 0, 0.191, label, () => go(key)) };
+    return { key, label, face: labelButton(offset(i), 0, 0.191, label, () => go(key)) };
   });
-  glassButton(offset(destinations.length), 0, 0.191, 'Exit VR', () => session?.end());
-  const note = glassButton(0, 0.27, 1.05, '', toggleDescription);
-  const reveal = glassButton(0, 0.27, 0.43, 'Show description', toggleDescription);
+  labelButton(offset(destinations.length), 0, 0.191, 'Exit VR', () => session?.end());
+  const note = labelButton(0, 0.27, 1.05, '', toggleDescription);
+  const reveal = labelButton(0, 0.27, 0.43, 'Show description', toggleDescription);
   note.visible = reveal.visible = false;
-  const removeBowl = glassButton(-0.45, 0.135, 0.32, 'Remove bowl', () => changeLoad(-1));
-  const addBowl = glassButton(0.45, 0.135, 0.32, 'Add bowl', () => changeLoad(1));
+  const removeBowl = labelButton(-0.45, 0.135, 0.32, 'Remove bowl', () => changeLoad(-1));
+  const addBowl = labelButton(0.45, 0.135, 0.32, 'Add bowl', () => changeLoad(1));
   removeBowl.visible = addBowl.visible = false;
   let lastDescription;
   const endPoint = new T.Mesh(
@@ -204,7 +152,6 @@ export function immersiveKitchen({
       .clone()
       .add(new T.Vector3(0, -0.675, -1.28).applyAxisAngle(new T.Vector3(0, 1, 0), yaw));
     panels.position.copy(rig.worldToLocal(center));
-    refresh = true;
     panels.rotation.set(-0.44, yaw - rig.rotation.y, 0, 'YXZ');
     rig.updateMatrixWorld(true);
   }
@@ -278,7 +225,6 @@ export function immersiveKitchen({
         endPoint.position.y = 0.008;
       }
     }
-    if (refresh) captureBackdrop();
     renderer.render(scene, eyes);
   }
   function leave() {
