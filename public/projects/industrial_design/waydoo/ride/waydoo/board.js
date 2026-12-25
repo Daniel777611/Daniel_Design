@@ -9,7 +9,8 @@ const deck = {
   master:[0,1.066,-.09], coral:[0,1.066,-.09],
   pro:[0,.962,-.09], max:[-.0226,.967,-.04],
 };
-const models = name => new URL('../assets/waydoo/boards/'+name+'.glb',import.meta.url).href;
+// The 90 L hatch keeps the original EVA surface above the battery housing.
+const models = name => new URL('../assets/waydoo/boards/'+name+'.glb'+(name==='pro'?'?v=deck1':''),import.meta.url).href;
 
 export async function loadBoard(loader,key,instrument) {
   const [{scene:board},{scene:remote},lcd,print]=await Promise.all([

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {loadBoard, createSurfer, boardPeakThrust, boardSpeedLimit} from './board.js?v=arms5';
+import {loadBoard, createSurfer, boardPeakThrust, boardSpeedLimit} from './board.js?v=deck1';
 import { GLTFLoader } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/GLTFLoader.js';
 import { OrbitControls } from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/OrbitControls.js';
 import { createOcean, sampleOcean } from './ocean.js?v=wake-plume';

@@ -11,7 +11,7 @@ export default function SeaRide({model, name, letter}){
   const stage=useRef(null);
   const play=useRef(null);
   const craft=model==='craft';
-  const address=files+'ride/index.html?mode=ride&embed=1&v=exit1'+(craft?'':'&board='+model);
+  const address=files+'ride/index.html?mode=ride&embed=1&v=deck1'+(craft?'':'&board='+model);
   const updateVisibility=visible=>frame.current?.contentWindow?.postMessage(
     {type:'waydoo-visibility',visible},window.location.origin);
 
