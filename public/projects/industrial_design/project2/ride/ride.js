@@ -172,8 +172,10 @@ async function start(){
       pickup:'ZO is on the way  ·  '+remaining+' m',
       ready:'Your ZO is here',mount:'Boarding ZO',
       face:'Face ID  ·  Simulation',
-      paths:focused?'Path '+(selected+1)+'  ·  Select a path and press the red key':'View the display to choose a path',
-      ride:paused?'Ride paused':(wait?'Waiting at the light':to.name)+'   ·   '+remaining+' m',
+      paths:focused?'Path '+(selected+1)+'  ·  Choose a path, then press Start':'View the display to choose a path',
+      ride:paused?'Ride paused':wait?'Waiting at the light':
+        first()&&!focused&&elapsed<5?'Drag down to see the controls':
+        to.name+'   ·   '+Math.round(100*at/(path?.total||1))+'%',
       finish:focused?'Arrived at '+to.name:'View the display to check out',
       keyboard:'Choose a different stop',
       thanks:'Trip complete',
@@ -205,7 +207,7 @@ async function start(){
       else if(app)showPhone(false)
       else if(stage==='keyboard')inputKey('Escape')
       else exit()
-    }else if(stage==='keyboard'&&focused){e.preventDefault();inputKey(e.key)}
+    }else if(stage==='keyboard'&&focused&&!['Tab','Shift'].includes(e.key)){e.preventDefault();inputKey(e.key)}
     else if(onboard()){
       if(e.code==='KeyV')changeView(views[(views.findIndex(b=>b.dataset.view===view)+1)%3].dataset.view)
       if(e.code==='KeyF')toggleDisplay()
