@@ -20,7 +20,7 @@ export function models(scene,buffer){
     if([112,113,114,115,117].includes(i))return pants
     if(i===218||i===11)return screen
     if(i>=100)return coat
-    if([8,9,36,40,41,59,60,61,62].includes(i))return red
+    if(i===8||i===9)return red
     if([27,28,30,32,38,33,39,63,64,47,48,49,56,57,58].includes(i))return ice
     if([18,19,22,10].includes(i))return rubber
     if([5,6,34,35,12,13].includes(i))return alloy
@@ -37,6 +37,12 @@ export function models(scene,buffer){
   }
   while(cursor<buffer.byteLength){
     const [id,n]=read(Uint16Array,2),[k]=read(Uint32Array,1)
+    // Only the outer rear lenses (61, 62) are visible. Skip the overlapping
+    // insert and backing solids, including their coincident emitter faces.
+    if([36,40,41,59,60].includes(id)){
+      cursor+=n*9+k*2 // 3 int16 positions and 3 int8 normals per vertex, uint16 indices
+      continue
+    }
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(Float32Array.from(read(Int16Array,n*3),x=>x/10000),3))
     geo.setAttribute('normal',new T.BufferAttribute(read(Int8Array,n*3),3,true))
