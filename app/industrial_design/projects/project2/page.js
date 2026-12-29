@@ -1,5 +1,6 @@
 "use client"; // Enables client-side interactivity
 
+import CityRide from './CityRide';
 import ProjectGallery from '../../ProjectGallery';
 import styles from './project2.module.css';
 import Link from 'next/link';
@@ -395,6 +396,8 @@ export default function Project1() {
                     </div>
                 ))}
             </section>
+
+            <CityRide videoRef={videoRef} />
 
 
             
