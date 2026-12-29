@@ -166,14 +166,16 @@ export function lighting(scene,renderer){
   scene.background=new T.Color(0xc8ddf3)
   scene.fog=new T.FogExp2(0xd4e0eb,.0067)
   const sky=new T.Mesh(new T.SphereGeometry(410,32,16),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
+    side:T.BackSide,depthWrite:false,uniforms:{dusk:{value:1}},
     vertexShader:'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 v;
+    fragmentShader:`varying vec3 v;uniform float dusk;
       void main(){
         vec3 dir=normalize(v);
         float sundot=max(0.,dot(dir,normalize(vec3(.5,1.,-.65))));
         vec3 col=mix(vec3(.83,.9,1.),vec3(.2,.46,.91),smoothstep(-.03,.88,dir.y));
-        gl_FragColor=vec4(col+vec3(1.,.89,.65)*pow(sundot,9.)*.62,1.);
+        vec3 twilight=mix(vec3(.34,.32,.43),vec3(.018,.05,.126),smoothstep(-.05,.54,dir.y));
+        twilight+=vec3(.22,.09,.04)*pow(max(0.,dot(dir,normalize(vec3(-.85,0.,-.64)))),12.);
+        gl_FragColor=vec4(mix(col+vec3(1.,.89,.65)*pow(sundot,9.)*.62,twilight,dusk),1.);
         #include <colorspace_fragment>
       }`
   }))
@@ -188,7 +190,14 @@ export function lighting(scene,renderer){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91
   // Fixed texel steps keep the penumbra stable while following a moving rider.
-  return (x,z)=>{
+  return (x,z,night=true)=>{
+    sky.material.uniforms.dusk.value=night?1:0
+    scene.fog.color.setHex(night?0x999ab5:0xd4e0eb)
+    hemi.color.setHex(night?0xbddaff:0xcde3ff)
+    hemi.groundColor.setHex(night?0xc5bbce:0xfff1de)
+    hemi.intensity=night?.43:1.28
+    sun.color.setHex(night?0xffdbc9:0xffebce)
+    sun.intensity=night?.76:3.85
     sky.position.set(x,0,z)
     sun.target.position.set(Math.round(x/6)*6,0,Math.round(z/6)*6)
     sun.position.copy(sun.target.position).add(new T.Vector3(-75,94,-57))

@@ -22,7 +22,7 @@ function stop(name,icon,edge,t,side) {
   return {name,icon,edge,p,curb:[p[0]-(b[1]-a[1])*side*7.8/d,p[1]+(b[0]-a[0])*side*7.8/d]}
 }
 export const destinations=[
-  stop('Home','home',3,.45,1),stop('Office','office',19,.5,-1),stop('Shopping','bag',7,.52,1)
+  stop('Home','home',3,.45,1),stop('Company','office',19,.5,-1),stop('Shopping','bag',7,.52,1)
 ]
 export function closest(pos){
   let best
@@ -38,27 +38,36 @@ export function closest(pos){
   return best
 }
 
-// Split the selected streets at the two stops. Try all junctions in order of travel cost.
-export function route(from,to){
-  const points=[...junctions,from.p,to.p], n=points.length, start=n-2,end=n-1
-  const connections=roads.concat(roads[from.edge].map(i=>[start,i]),roads[to.edge].map(i=>[end,i]))
-  if(from.edge===to.edge)connections.push([start,end])
-  const prev=[],cost=Array(n).fill(Infinity),open=new Set(points.keys())
-  cost[start]=0
-  while(open.size){
-    const u=Array.from(open).reduce((i,j)=>cost[i]<cost[j]?i:j)
-    if(u===end)break
-    open.delete(u)
-    for(const pair of connections){
-      if(!pair.includes(u))continue
-      const v=pair[0]===u?pair[1]:pair[0],alt=cost[u]+length(points[u],points[v])
-      if(alt<cost[v]){cost[v]=alt;prev[v]=u}
+// Split roads at the actual pickup and destination, then take the three
+// shortest loop-free paths so the rider's selection changes the drive.
+export function options(from,to){
+  const points=[...junctions,from.p,to.p],start=junctions.length,end=start+1
+  const adjacent=points.map(()=>[])
+  roads.forEach(([a,b],edge)=>{
+    const line=[a,b]
+    if(edge===from.edge)line.push(start)
+    if(edge===to.edge)line.push(end)
+    line.sort((i,j)=>length(points[i],points[a])-length(points[j],points[a]))
+    for(let i=1;i<line.length;i++){
+      adjacent[line[i-1]].push(line[i])
+      adjacent[line[i]].push(line[i-1])
+    }
+  })
+  const queue=[{ids:[start],cost:0}],results=[]
+  while(queue.length&&results.length<3){
+    queue.sort((a,b)=>b.cost-a.cost)
+    const {ids,cost}=queue.pop(),tail=ids.at(-1)
+    if(tail===end){
+      results.push(smoothPath(ids.map(i=>points[i]),from,to))
+      continue
+    }
+    for(const next of adjacent[tail]){
+      if(!ids.includes(next))queue.push({ids:[...ids,next],cost:cost+length(points[tail],points[next])})
     }
   }
-  const ids=[]
-  for(let i=end;i!==undefined;i=prev[i])ids.unshift(i)
-  // Merge slowly from the pickup curb and pull out of the lane at the destination.
-  const path=ids.map(i=>points[i])
+  return results
+}
+function smoothPath(path,from,to){
   if(path.length===2 && length(from.p,to.p)<26)return makePath([from.curb,to.curb])
   const merge=(p,q)=>lerp(p,q,Math.min(.32,12/Math.max(.01,length(p,q))))
   path[0]=merge(from.p,path[1])

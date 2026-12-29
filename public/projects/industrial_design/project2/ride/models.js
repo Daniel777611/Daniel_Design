@@ -21,9 +21,9 @@ export function models(scene,buffer){
     if(i===218||i===11)return screen
     if(i>=100)return coat
     if([8,9,36,40,41,59,60,61,62].includes(i))return red
-    if([27,28,30,32,38,47,48,49,56,57,58].includes(i))return ice
+    if([27,28,30,32,38,33,39,63,64,47,48,49,56,57,58].includes(i))return ice
     if([18,19,22,10].includes(i))return rubber
-    if([5,6,34,35,33,39,63,64,12,13].includes(i))return alloy
+    if([5,6,34,35,12,13].includes(i))return alloy
     return shell
   }
   const wheel=new T.Group()
