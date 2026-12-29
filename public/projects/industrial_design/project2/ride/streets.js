@@ -17,9 +17,16 @@ export const length = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 export const clamp = (v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 export const heading = (a,b)=>Math.atan2(a[0]-b[0],a[1]-b[1])
 export const phase = (id,vertical,time)=>(time+id*1.7+(vertical?5:0))%10
+
+// Positive offset is always to the right in travel coordinates (world +Z is south).
+export const CYCLE=7.66
+export function roadLine(a,b){
+  const size=length(a,b),x=(b[0]-a[0])/size,z=(b[1]-a[1])/size
+  return {size,x,z,point:(d,offset=0)=>[a[0]+d*x-z*offset,a[1]+d*z+x*offset]}
+}
 function stop(name,icon,edge,t,side) {
-  const [a,b]=roads[edge].map(i=>junctions[i]), p=lerp(a,b,t), d=length(a,b)
-  return {name,icon,edge,p,curb:[p[0]-(b[1]-a[1])*side*7.8/d,p[1]+(b[0]-a[0])*side*7.8/d]}
+  const [a,b]=roads[edge].map(i=>junctions[i]),r=roadLine(a,b)
+  return {name,icon,edge,t,side,p:r.point(r.size*t),curb:r.point(r.size*t,CYCLE*side)}
 }
 export const destinations=[
   stop('Home','home',3,.45,1),stop('Company','office',19,.5,-1),stop('Shopping','bag',7,.52,1)
@@ -27,86 +34,97 @@ export const destinations=[
 export function closest(pos){
   let best
   roads.forEach(([i,j],edge)=>{
-    const a=junctions[i],b=junctions[j],dx=b[0]-a[0],dz=b[1]-a[1],d=length(a,b)
-    const t=clamp(((pos[0]-a[0])*dx+(pos[1]-a[1])*dz)/(d*d),0,1)
-    const p=lerp(a,b,t),dist=length(p,pos)
-    if(!best||dist<best.dist){
-      const curb=dist>1.6?lerp(p,pos,Math.min(7.75,dist-1.35)/dist):lerp(p,t>.5?a:b,2.3/length(p,t>.5?a:b))
-      best={edge,p,curb,dist,t}
+    const a=junctions[i],b=junctions[j],r=roadLine(a,b)
+    // Leave room for the crossing, signal posts and the turn at both ends.
+    const t=clamp((pos[0]-a[0])*r.x+(pos[1]-a[1])*r.z,18,r.size-18)/r.size
+    for(const side of [-1,1]){
+      const candidate=stop('Pickup','',edge,t,side),dist=length(pos,candidate.curb)
+      if(!best||dist<best.dist)best={...candidate,dist}
     }
   })
   return best
 }
 
-// Split roads at the actual pickup and destination, then take the three
-// shortest loop-free paths so the rider's selection changes the drive.
+const links=junctions.map(()=>[])
+for(const [a,b] of roads){links[a].push(b);links[b].push(a)}
 export function options(from,to){
-  const points=[...junctions,from.p,to.p],start=junctions.length,end=start+1
-  const adjacent=points.map(()=>[])
-  roads.forEach(([a,b],edge)=>{
-    const line=[a,b]
-    if(edge===from.edge)line.push(start)
-    if(edge===to.edge)line.push(end)
-    line.sort((i,j)=>length(points[i],points[a])-length(points[j],points[a]))
-    for(let i=1;i<line.length;i++){
-      adjacent[line[i-1]].push(line[i])
-      adjacent[line[i]].push(line[i-1])
-    }
-  })
-  const queue=[{ids:[start],cost:0}],results=[]
+  const head=roads[from.edge][from.side>0?1:0],tail=roads[to.edge][to.side>0?0:1]
+  const before=roads[from.edge].find(n=>n!==head),after=roads[to.edge].find(n=>n!==tail)
+  const queue=[{ids:[head],cost:0}],results=[]
+  if(from.edge===to.edge&&from.side===to.side&&(to.t-from.t)*from.side>0)
+    results.push(lanePath([from.p,to.p]))
+  // Enter and leave each stop in the direction of its bicycle lane.
+  // A route may work around a block but cannot reverse in the middle of a road.
   while(queue.length&&results.length<3){
     queue.sort((a,b)=>b.cost-a.cost)
-    const {ids,cost}=queue.pop(),tail=ids.at(-1)
-    if(tail===end){
-      results.push(smoothPath(ids.map(i=>points[i]),from,to))
+    const {ids,cost}=queue.pop(),last=ids.at(-1),prior=ids.at(-2)??before
+    if(last===tail&&prior!==after){
+      results.push(lanePath([from.p,...ids.map(n=>junctions[n]),to.p]))
       continue
     }
-    for(const next of adjacent[tail]){
-      if(!ids.includes(next))queue.push({ids:[...ids,next],cost:cost+length(points[tail],points[next])})
+    for(const n of links[last]){
+      if(n===prior||ids.includes(n)&&n!==tail||ids.length>11)continue
+      queue.push({ids:[...ids,n],cost:cost+length(junctions[last],junctions[n])})
     }
   }
-  return results
+  return results.sort((a,b)=>a.total-b.total)
 }
-function smoothPath(path,from,to){
-  if(path.length===2 && length(from.p,to.p)<26)return makePath([from.curb,to.curb])
-  const merge=(p,q)=>lerp(p,q,Math.min(.32,12/Math.max(.01,length(p,q))))
-  path[0]=merge(from.p,path[1])
-  path[path.length-1]=merge(to.p,path[path.length-2])
-  return makePath([from.curb,...path,to.curb])
-}
-export function makePath(raw){
-  const stops=[],pts=[raw[0]],dist=[0]
+export function lanePath(raw,offset=CYCLE){
+  const lines=raw.slice(0,-1).map((p,i)=>roadLine(p,raw[i+1]))
+  const pts=[lines[0].point(0,offset)],stops=[],dist=[0]
   function push(p){
     const step=length(p,pts.at(-1))
-    if(step<.001)return
+    if(step<.00001)return
     dist.push(dist.at(-1)+step);pts.push(p)
   }
-  for(let i=1;i<raw.length-1;i++){
-    const a=raw[i-1],b=raw[i],c=raw[i+1],da=length(a,b),db=length(b,c)
-    if(Math.min(da,db)<.01)continue
-    const k=Math.min(da*.45,db*.45,9),s=lerp(b,a,k/da),e=lerp(b,c,k/db)
-    push(s)
-    const id=junctions.indexOf(b)
-    if(id>=0 && dist.at(-1)+k>15)stops.push({at:dist.at(-1)+k-14,id,vertical:Math.abs(a[1]-b[1])>Math.abs(a[0]-b[0])})
-    for(let j=1;j<=14;j++){
-      const t=j/14
-      push(lerp(lerp(s,b,t),lerp(b,e,t),t))
+  for(let i=0;i<lines.length-1;i++){
+    const r=lines[i],s=lines[i+1],id=junctions.indexOf(raw[i+1])
+    const cross=r.x*s.z-r.z*s.x,dot=r.x*s.x+r.z*s.z
+    const bend=Math.abs(cross)>.36
+    const start=r.point(r.size-12.9,offset),end=s.point(12.9,offset)
+    const mid=r.point(r.size-offset*cross/(1+dot),offset)
+    push(start)
+    if(id>=0)stops.push({at:Math.max(0,dist.at(-1)-1.75),id,vertical:Math.abs(r.z)>.65,bend,right:cross>.36})
+    for(let j=1;j<=20;j++){
+      const t=j/20
+      push(lerp(lerp(start,mid,t),lerp(mid,end,t),t))
     }
+    if(id>=0)stops.at(-1).end=dist.at(-1)
   }
-  push(raw.at(-1))
+  push(lines.at(-1).point(lines.at(-1).size,offset))
+  return trace(pts,dist,stops)
+}
+function trace(pts,dist,stops=[]){
   const total=dist.at(-1)
   function sample(d){
     if(d<=0)return pts[0]
     if(d>=total)return pts.at(-1)
-    let i=1
-    while(dist[i]<d)i++
-    return lerp(pts[i-1],pts[i],(d-dist[i-1])/(dist[i]-dist[i-1]))
+    let lo=0,hi=dist.length-1
+    while(hi-lo>1){
+      const m=(hi+lo)>>1
+      if(dist[m]<d)lo=m
+      else hi=m
+    }
+    return lerp(pts[lo],pts[hi],(d-dist[lo])/(dist[hi]-dist[lo]))
   }
-  return {sample,pts,stops,total,angle:d=>heading(sample(d-.5),sample(d+.5))}
+  return {sample,pts,dist,stops,total,angle:d=>heading(sample(d-.38),sample(d+.38))}
 }
 export function approach(pickup){
-  const [a,b]=roads[pickup.edge].map(i=>junctions[i])
-  const ahead=pickup.t>.5?a:b
-  const origin=lerp(pickup.p,ahead,25/length(pickup.p,ahead))
-  return makePath([origin,lerp(origin,pickup.p,.44),pickup.curb])
+  const a=junctions[roads[pickup.edge][pickup.side>0?0:1]]
+  const line=roadLine(a,pickup.p)
+  const start=line.point(Math.max(10,line.size-29))
+  return lanePath([start,pickup.p])
 }
+export const stations=destinations.map(stop=>{
+  const target=junctions[roads[stop.edge][stop.side>0?1:0]]
+  const r=roadLine(stop.p,target)
+  const pts=[],dist=[]
+  const span=23
+  for(let i=0;i<=60;i++){
+    const u=i/60,t=clamp((u-.47)/.46,0,1)
+    const p=r.point(u*span,mix(CYCLE,10.97,t*t*(3-2*t)))
+    dist.push(i?dist[i-1]+length(pts.at(-1),p):0)
+    pts.push(p)
+  }
+  return {p:pts.at(-1),path:trace(pts,dist),r,span,edge:stop.edge,side:stop.side}
+})

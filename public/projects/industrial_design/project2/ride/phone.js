@@ -1,45 +1,16 @@
-import {length} from './streets.js'
+import {length,options} from './streets.js'
 
 const $=id=>document.getElementById(id)
 export function createApp(destinations,actions){
-  // Switch the entire screen together, including its hit targets, even if
-  // the next full-resolution image is still loading on a slow connection.
-  const screens={}
-  for(const name of ['splash','pickup','destination','dispatch']){
-    const img=new Image()
-    img.src='./ui/'+name+'.png'
-    img.alt=''
-    img.draggable=false
-    img.id='art'
-    screens[name]=img
-  }
-  const tracker=$('tracker'),ctx=tracker.getContext('2d')
-  function moveZO(t){
-    const img=screens.dispatch
-    if(!img.naturalWidth)return
-    const s=img.naturalWidth/295
-    ctx.setTransform(tracker.width/144,0,0,tracker.height/98,0,0)
-    ctx.drawImage(img,52*s,260*s,144*s,98*s,0,0,144,98)
-    // Remove the baked position and travel along the same street as in the film.
-    ctx.fillStyle='#0a0a16'
-    ctx.fillRect(14,9,29,40)
-    ctx.strokeStyle='#282833';ctx.lineWidth=7
-    ctx.beginPath();ctx.moveTo(0,34);ctx.lineTo(109,59);ctx.stroke()
-    ctx.beginPath();ctx.moveTo(8,64);ctx.lineTo(43,0);ctx.stroke()
-    ctx.save()
-    ctx.translate(23+t*88,44+t*15)
-    ctx.strokeStyle='#82ffff';ctx.shadowColor='#00ffff';ctx.shadowBlur=10;ctx.lineWidth=2
-    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(89*(1-t),15*(1-t));ctx.stroke()
-    ctx.shadowBlur=0
-    ctx.globalCompositeOperation='lighten'
-    ctx.drawImage(img,67*s,270*s,26*s,37*s,-8,-34,26,37)
-    ctx.restore()
-  }
+  const ctx=$('tracker').getContext('2d')
+  ctx.setTransform(3,0,0,3,0,0)
+  let preview,shown,previous
   let screen='',timer,notice,selected
   const input=$('search')
   const places=destinations.map((stop,i)=>{
     const element=document.createElement('button')
     element.setAttribute('aria-label',stop.name)
+    element.textContent=stop.name
     element.onclick=()=>choose(i)
     $('places').append(element)
     return element
@@ -49,6 +20,7 @@ export function createApp(destinations,actions){
     input.value=i>=0?destinations[i].name:''
     places.forEach((b,n)=>b.setAttribute('aria-pressed',i===n))
     $('appMessage').hidden=true
+    actions.refresh()
   }
   function hint(text){
     clearTimeout(notice)
@@ -59,26 +31,49 @@ export function createApp(destinations,actions){
   function display(name){
     screen=name
     $('phone').dataset.screen=name
-    $('art').replaceWith(screens[name])
+    $('art').hidden=name!=='splash'
+    $('details').hidden=name==='splash'
+    $('question').textContent=({pickup:'Your pickup',destination:'Where do you want to go?',dispatch:'On the way'})[name]||''
+    shown=null
     $('pick').hidden=name!=='pickup'
     $('choose').hidden=name!=='destination'
     $('dispatch').hidden=name!=='dispatch'
     $('appMessage').hidden=true
+    actions.refresh()
   }
   function open(stage,person){
     clearTimeout(timer)
     if(['pickup','ready'].includes(stage)){display('dispatch');return}
+    screen='';preview=null;previous=-1
     places.forEach((b,i)=>b.disabled=length(destinations[i].curb,person)<12)
     choose(-1)
     display('splash')
     timer=setTimeout(()=>display('pickup'),930)
   }
-  function update(stage,progress){
-    if(screen!=='dispatch')return
-    const ready=stage==='ready'
-    moveZO(progress)
+  function update(stage,{person,face,car,direction,path,at,pickup,to}){
+    if(!screen||screen==='splash')return
+    const ready=stage==='ready',dispatch=screen==='dispatch',choosing=screen==='destination'
+    const pass=dispatch?'dispatch'+stage+Math.round(at*12):screen+selected+face.toFixed(2)
+    if(shown===pass)return
+    shown=pass
+    if(choosing&&previous!==selected){
+      previous=selected
+      preview=selected>=0&&!places[selected].disabled?options(pickup,destinations[selected])[0]:null
+    }
+    const route=dispatch?path:choosing?preview:null
+    const finish=choosing&&preview?destinations[selected].curb:null
+    const distance=Math.round(length(person,pickup.curb))
+    $('locate').textContent='Bike lane  ·  '+distance+' m away'
+    $('pickupCaption').textContent='Meet ZO at the red pin'
+    $('fare').textContent=preview?'Estimated fare   $3   ·   '+Math.ceil(preview.total)+' m':'Choose a destination'
+    actions.map(ctx,{width:300,height:650,frame:choosing?[36,267,228,152]:[35,148,230,265],
+      route,at:dispatch?at:0,person,face,pickup:pickup.curb,finish,vehicle:dispatch?car:null,direction,zoom:choosing&&preview?4:10})
+    if(!dispatch)return
+    const progress=ready?1:at/path.total
+    $('question').textContent=ready?'ZO is here':'Picking you up'
+    $('dispatchTo').textContent='To '+to.name
     $('arrival').firstElementChild.style.width=100*progress+'%'
-    $('eta').textContent=ready?'ZO has arrived':Math.max(1,Math.ceil(6*(1-progress)))+' sec · Arriving'
+    $('eta').textContent=ready?'Ready to board':Math.ceil(path.total-at)+' m to pickup'
     $('getOn').hidden=!ready
     $('cancel').hidden=ready
     $('arrival').hidden=ready
@@ -92,8 +87,8 @@ export function createApp(destinations,actions){
     }
     choose(i)
     input.blur()
-    display('dispatch')
     actions.request(destinations[i])
+    display('dispatch')
   }
   $('art').onclick=()=>{if(screen==='splash'){clearTimeout(timer);display('pickup')}}
   $('locate').onclick=()=>hint('Your nearest pickup point is marked in red.')
@@ -106,6 +101,7 @@ export function createApp(destinations,actions){
     selected=actions.match(input.value)
     places.forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
     $('appMessage').hidden=true
+    actions.refresh()
   }
   input.onkeydown=e=>{if(e.key==='Enter')submit()}
   return {open,update,close(){clearTimeout(timer);input.blur()}}

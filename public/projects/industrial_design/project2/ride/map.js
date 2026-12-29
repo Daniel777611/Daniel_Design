@@ -1,8 +1,8 @@
 import * as T from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js'
 
-// The film artwork is the texture of the glass on the vehicle itself. Touch
+// Live navigation is drawn directly on the glass of the vehicle. Touch
 // coordinates come from its UVs, so the keys work even at an oblique angle.
-export function createDisplay(zo,controls){
+export function createDisplay(zo,controls,map){
   const panel=document.createElement('canvas')
   panel.width=1640;panel.height=758
   const c=panel.getContext('2d',{alpha:false})
@@ -25,10 +25,10 @@ export function createDisplay(zo,controls){
   function preload(){
     if(loading)return
     loading=true
-    for(const name of ['face','paths','navigation','arrive','keyboard','thanks','bend','arrow']){
+    for(const name of ['face','keyboard']){
       const img=new Image()
       img.onload=()=>{original[name]=img;cache=''}
-      img.src='./ui/'+name+(['bend','arrow'].includes(name)?'.png':'.jpg')
+      img.src='./ui/'+name+'.jpg'
     }
   }
   function box(x,y,w,h,r,color,stroke=false){
@@ -40,7 +40,7 @@ export function createDisplay(zo,controls){
     c.font='500 '+size+'px Arial';c.textAlign='center';c.fillStyle=color
     c.fillText(str,x,y)
   }
-  const cyan='#41ffff',mins=[7,8,10],miles=[1.5,1.9,2.1]
+  const cyan='#41ffff'
   function glowline(points,color,blur,width){
     c.save()
     c.shadowBlur=blur;c.shadowColor=color;c.lineWidth=width
@@ -48,87 +48,75 @@ export function createDisplay(zo,controls){
     points.forEach(([x,y])=>c.lineTo(x,y))
     c.stroke();c.restore()
   }
-  function routes(i,progress,navigating){
-    const x=navigating?29:9
-    const time=n=>Math.ceil(mins[n]*(1-progress))+' min'
-    const distance=n=>(miles[n]*(1-progress)).toFixed(1)+' mile'
-    if(!navigating&&i===0)return
-    if(!navigating){
-      c.save();c.beginPath();c.rect(200,10,578,259);c.clip()
-      const a=[356,36],b=[716,240],d=[736,204]
-      glowline([[280,166],a,b,d],'#0a0a15',0,20)
-      glowline([[280,166],a,b,d],'#185a63',0,4)
-      const via=i===1?[[322,98],[626,268],[657,207]]:[[288,159],[528,266],[580,163]]
-      glowline([[322,98],[626,268],[657,207]],'#185a63',0,4)
-      glowline([[288,159],[528,266],[580,163]],'#185a63',0,4)
-      glowline([[242,239],...via,b,d],cyan,12,4)
-      box(728,196,16,16,8,'#fff')
-      c.restore()
-    }
-    for(let j=0;j<3;j++){
-      const y=(navigating?34:33)+j*76
-      if(!j)box(x-5,y-5,190,74,30,'#0c0c16')
-      box(x,y,180,64,26,'#17171bee')
-      if(j===i){
+  function routes(stage,selected,progress,paused,{trips,at,car,direction,to,wait}){
+    const planning=stage==='paths',moving=stage==='ride',end=!planning&&!moving
+    const path=trips[selected]
+    const travelled=planning?0:moving?at:path.total
+    const rate=planning?0:end?1:progress
+    map(c,{width:820,height:379,frame:planning?[240,41,398,185]:[240,114,398,end?150:189],
+      route:path,alternatives:planning?trips:null,at:travelled,vehicle:car,direction,finish:to.curb,compact:true})
+    const meters=j=>Math.max(0,Math.ceil(trips[j].total-(j===selected?travelled:0)))
+    const eta=j=>Math.ceil(meters(j)/7.6)+' sec'
+    for(let j=0;j<trips.length;j++){
+      if(!planning&&j!==selected)continue
+      const x=planning?10:29,y=planning?33+76*j:34
+      box(x,y,180,64,26,'#17171bf5')
+      if(j===selected){
         c.save();c.shadowBlur=7;c.shadowColor=cyan
         box(x,y,180,64,26,cyan,true);c.restore()
       }
-      text('Path '+(j+1),x+42,y+21,12,'#ababaf')
-      text(time(j),x+109,y+24,16)
-      text(distance(j),x+109,y+45,12)
+      text('Path '+(j+1),x+42,y+24,15,'#c1c1cd')
+      text(eta(j),x+115,y+26,19)
+      text(meters(j)+' m',x+115,y+47,15)
     }
-    const right=navigating?697:665
-    box(right,25,103,105,16,'#05050a')
-    text(distance(i),right+52,62,20)
-    text(time(i),right+52,105,20)
+    box(696,25,103,105,16,'#05050aee')
+    text(meters(selected)+' m',748,62,20)
+    text(eta(selected),748,105,20)
+    if(!planning){
+      box(228,10,443,80,16,'#020205eb')
+      box(263,53,380,5,2,cyan)
+      box(263,53,380*rate,5,2,'#005252')
+      box(255+380*rate,34,16,16,8,cyan)
+      text(Math.round(rate*100)+'%',449,77,15,cyan)
+    }
+    if(planning){
+      box(0,270,820,140,28,'#17171bf0')
+      text('Select your path then press the Red button to Go!',410,299,21)
+      box(314,316,192,46,6,'#383942')
+      box(396,330,36,17,6,'#ff2741')
+    }else if(end){
+      box(0,139,820,275,28,'#19191bef')
+      if(stage==='finish'){
+        text('Arrived at '+to.name,410,207,23)
+        box(216,275,180,64,26,'#048b91')
+        box(467,275,181,64,26,'#05b5bc',true)
+        text('Check Out',306,314,21)
+        text('To Other Place',557,314,21)
+      }else{
+        box(391,193,70,70,35,cyan,true)
+        glowline([[408,228],[420,240],[442,215]],cyan,7,4)
+        text('Thank you!',426,322,23)
+      }
+    }else if(paused||wait){
+      box(220,320,406,44,16,'#161619ef')
+      text(paused?'Paused  ·  Press the Red button to resume':'Waiting for the signal',423,348,18)
+    }
   }
-  function navigation(i,progress,paused){
-    routes(i,progress,true)
-    if(i===2){
-      glowline([[430,222],[436,89]],'#3b3d4b',0,14)
-      glowline([[430,231],[432,180],[300,186],[310,85]],cyan,12,4)
-    }
-    if(original.arrow){
-      c.save()
-      c.translate(429,243)
-      if(i)c.rotate((i===2?-1:1)*.32*Math.sin(progress*Math.PI))
-      c.drawImage(original.arrow,-27,-27,54,54)
-      c.restore()
-    }
-    box(228,10,443,80,16,'#020205')
-    const x=263+388*progress
-    box(263,53,388,5,0,cyan)
-    box(263,53,388*progress,5,0,'#005252')
-    const src=original.arrive||original.navigation
-    const sx=src.naturalWidth/820,sy=src.naturalHeight/379
-    c.drawImage(src,(original.arrive?638:478)*sx,16*sy,27*sx,36*sy,x-12,16,27,36)
-    text(Math.round(progress*100)+'%',449,75,13,cyan)
-    if(paused){
-      box(225,277,370,37,4,'#161619')
-      text('Paused  ·  Press the Red button to resume',410,303,18)
-    }
-  }
-  function draw(stage,selected,progress,paused,query,choices,elapsed){
-    const name=({ride:'navigation',finish:'arrive'})[stage]||stage
-    const art=name==='navigation'&&selected===1&&original.bend?original.bend:original[name]
-    screen.visible=!!art
-    if(!art)return
-    const stamp=[name,selected,stage==='face'?Math.round(elapsed*12):Math.round(progress*100),paused,query].join('/')
+  function draw(stage,selected,progress,paused,query,choices,elapsed,info){
+    const art=original[stage],navigation=['paths','ride','finish','thanks'].includes(stage)
+    screen.visible=navigation||!!art
+    if(!screen.visible)return
+    const stamp=[stage,selected,stage==='face'?Math.round(elapsed*12):stage==='ride'?Math.floor(info.at*12):0,paused,info.wait,query,info.to.name].join('/')
     if(cache===stamp)return
     cache=stamp
-    c.drawImage(art,0,0,820,379)
+    if(navigation)routes(stage,selected,progress,paused,info)
+    else c.drawImage(art,0,0,820,379)
     if(stage==='face'&&elapsed>.32){
       const t=(elapsed-.32)/1.38
       if(t<.75){
         const y=65+232*t/.75
         glowline([[310,y],[510,y]],'rgba(90,255,255,.48)',14,1.5)
       }else glowline([[377,180],[401,204],[453,145]],cyan,12,7)
-    }
-    if(stage==='paths')routes(selected,0,false)
-    if(stage==='ride')navigation(selected,progress,paused)
-    if((stage==='finish'||stage==='thanks')&&selected){
-      box(42,42,50,20,4,'#16161c')
-      text('Path '+(selected+1),67,56,12,'#ababaf')
     }
     if(stage==='keyboard'){
       text(query,413,108,19)

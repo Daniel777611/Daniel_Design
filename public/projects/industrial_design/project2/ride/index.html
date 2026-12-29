@@ -60,18 +60,22 @@
 </div>
 <aside id="phone" hidden aria-label="ZO app">
   <div id="deviceFrame">
-    <img id="art" alt="" draggable="false">
+    <canvas id="tracker" width="900" height="1950" aria-label="ZO city map"></canvas>
+    <img id="art" src="./ui/splash.png" alt="" draggable="false">
+    <div id="details"><div id="question"></div></div>
     <div id="pick" hidden>
       <button id="locate" aria-label="Current pickup point"></button>
-      <button id="confirmPickup" aria-label="Pick me up here"></button>
+      <div id="pickupCaption"></div>
+      <button id="confirmPickup" class="action">Pick me up here</button>
     </div>
     <div id="choose" hidden>
-      <input id="search" aria-label="Destination" autocomplete="off" maxlength="18" enterkeyhint="go">
+      <input id="search" placeholder="Enter destination" aria-label="Destination" autocomplete="off" maxlength="18" enterkeyhint="go">
       <div id="places"></div>
-      <button id="confirm" aria-label="Let's Go"></button>
+      <div id="fare"></div>
+      <button id="confirm" class="action">Let's Go</button>
     </div>
     <div id="dispatch" hidden>
-      <canvas id="tracker" width="550" height="374" aria-hidden="true"></canvas>
+      <div id="dispatchTo"></div>
       <div id="arrival"><span></span></div>
       <div id="eta"></div>
       <button id="cancel">Cancel pickup</button>

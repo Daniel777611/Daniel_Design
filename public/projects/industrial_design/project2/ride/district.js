@@ -62,25 +62,3 @@ export function commuters(scene,meshes,city){
     for(const [,inst] of parts)inst.instanceMatrix.needsUpdate=true
   }
 }
-
-// Short projected chevrons are locked to the actual route, including curved turns.
-export function directions(scene){
-  const shape=new T.Shape()
-  shape.moveTo(-.67,-.18);shape.lineTo(0,.26);shape.lineTo(.67,-.18)
-  shape.lineTo(.67,.03);shape.lineTo(0,.51);shape.lineTo(-.67,.03)
-  const geo=new T.ShapeGeometry(shape)
-  geo.rotateX(-Math.PI/2)
-  const m=new T.InstancedMesh(geo,new T.MeshBasicMaterial({color:0x68f9f5,transparent:true,opacity:.84,toneMapped:false,depthWrite:false}),9)
-  scene.add(m);m.frustumCulled=false
-  const transform=new T.Matrix4()
-  return (path,at)=>{
-    m.visible=!!path
-    if(!path)return
-    m.count=0
-    for(let d=Math.ceil((at+2)/4)*4;d<Math.min(at+36,path.total-1);d+=4){
-      const p=path.sample(d)
-      m.setMatrixAt(m.count++,transform.makeRotationY(path.angle(d)).setPosition(p[0],.032,p[1]))
-    }
-    m.instanceMatrix.needsUpdate=true
-  }
-}

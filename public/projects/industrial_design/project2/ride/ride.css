@@ -43,9 +43,24 @@ kbd{font:500 12px Arial,sans-serif;display:inline-grid;place-items:center;border
 #marker i:before{content:"";display:block;background:var(--accent);width:8px;height:8px;border:2px solid #fff;border-radius:50%;transform:translate(-5px,15px)}
 #phone{position:absolute;right:7%;top:50%;transform:translateY(-50%);width:min(360px,42vh,85vw);z-index:3;container-type:inline-size}
 #deviceFrame{position:relative;aspect-ratio:1125/2436;border-radius:13%/6%;background:#000;overflow:hidden;box-shadow:0 0 0 6px #0b0b0d,0 0 0 7px #999,0 30px 80px #0c122878}
-#art{width:100%;height:100%;display:block;pointer-events:none}
+#tracker,#art{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 #phone[data-screen=splash] #art{pointer-events:auto;cursor:pointer}
-#tracker{position:absolute;left:17.627%;top:40.72%;width:48.81%;height:15.34%;pointer-events:none}
+#details:before,#pick:before,#choose:before,#dispatch:before{content:'';position:absolute;inset:0;pointer-events:none}
+#details:before{bottom:78%;background:linear-gradient(#10111afc 52%,#10111aeb 80%,transparent)}
+#phone[data-screen=destination] #details:before{bottom:64%;background:linear-gradient(#10111a 70%,#10111aec 87%,transparent)}
+#pick:before,#choose:before,#dispatch:before{top:72.5%;border-radius:8cqw 8cqw 0 0;background:#17171bf7;box-shadow:0 -1px #ffffff14}
+#question,#pickupCaption,#fare,#dispatchTo{position:absolute;top:6.5%;text-align:center;width:100%;font-size:6.3cqw;letter-spacing:-.03em}
+#pickupCaption,#fare{top:77.5%;font-size:5cqw}
+#dispatchTo{top:13%;font-size:4.7cqw;color:#c0c3ce}
+#deviceFrame .action{background:var(--accent);font-size:5.1cqw;left:13%;width:74%}
+#deviceFrame .action:hover{background:#ff3741}
+#phone #locate{top:12.7%;font-size:4.6cqw;color:#d4d8e1}
+#phone #search{top:14%;height:7.6%;width:86%;left:7%;background-color:#2c2d37}
+#search::placeholder{color:#c4c4cc}
+#phone #places{display:flex;top:24%;left:6%;width:88%;height:6%}
+#phone #places button{font-size:4.2cqw;background-color:#363740}
+#phone #places button[aria-pressed=true]{color:#69ebf0;background:#173336}
+#phone #eta{background:transparent;font-size:5.2cqw}
 #putAway{position:absolute;right:calc(100% + 18px);top:0}
 #pick button,#choose button,#places,#search,#eta,#arrival,#cancel,#getOn,#appMessage{position:absolute;padding:0}
 #confirmPickup,#confirm{top:85.25%;left:14.5%;width:74.6%;height:8.2%}

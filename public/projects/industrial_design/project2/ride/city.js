@@ -1,5 +1,6 @@
 import * as T from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js'
-import {roads,junctions,phase,length} from './streets.js'
+import {streetLights,streetDetails,markings,chargingBays} from './streetscape.js'
+import {roads,junctions,phase,length,stations} from './streets.js'
 
 export async function unpack(url){
   const res=await fetch(url)
@@ -11,14 +12,18 @@ export async function unpack(url){
 
 // Keep the colour of a physical white study model. Recesses are shaded in world
 // coordinates so they stay registered when the camera walks around a corner.
-function surface(colour,type,texture){
+function surface(colour,type,texture,lights){
   const mat=new T.MeshStandardMaterial({color:colour,roughness:.89,side:T.DoubleSide,flatShading:true})
   mat.customProgramCacheKey=()=>type
   mat.onBeforeCompile=s=>{
     s.uniforms.setback={value:texture}
+    s.uniforms.field={value:lights.field}
+    s.uniforms.night=lights.night
     s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;')
-    s.fragmentShader='uniform sampler2D setback; varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='uniform sampler2D field; uniform float night; uniform sampler2D setback; varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
+      float lightField=texture2D(field,wp.xz/384.+.5).r*night;
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(.81,.53,.28)*lightField*(1.-smoothstep(2.,6.,wp.y));
       float nearWall=texture2D(setback,wp.xz/384.+.5).r*10.625;
       vec3 fn=abs(normalize(cross(dFdx(wp),dFdy(wp))));
       float detail=1.-smoothstep(20.,100.,length(cameraPosition-wp));
@@ -38,6 +43,9 @@ function surface(colour,type,texture){
         float door=step(wp.y,3.5)*step(.48,wp.y)*smoothstep(.011,.034,fract(u/1.52))*(1.-fn.y);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.7,.74),door);
         diffuseColor.rgb*=.69+.31*smoothstep(.08,4.8,wp.y);
+        vec2 cell=floor(panel);
+        float occupied=step(.79,fract(sin(dot(cell,vec2(13.464,51.71)))*674.18));
+        totalEmissiveRadiance+=night*window*occupied*vec3(.39,.25,.118)*(.56+reveal*.41);
       `:`
         float scale=${type==='road'?'0.02':'1.65'};
         vec2 p=wp.xz/scale;
@@ -45,6 +53,11 @@ function surface(colour,type,texture){
         if(scale>1.)diffuseColor.rgb*=1.-.125*(1.-min(min(dd.x,dd.y),1.))*detail;
         diffuseColor.rgb*=1.+(grain-.5)*${type==='road'?'.099':'.042'}*detail;
         diffuseColor.rgb*=.62+.38*smoothstep(0.,2.8,nearWall);
+        if(scale<1.){
+          float grain2=fract(52.982*fract(dot(floor(wp.xz*320.),vec2(.06711,.005838))));
+          float stain=sin(wp.z*.62+sin(wp.x*.34))*sin(wp.x*1.8+sin(wp.z));
+          diffuseColor.rgb*=1.+detail*((grain2-.5)*.24+stain*.057);
+        }
       `}
     `)
   }
@@ -73,7 +86,8 @@ export function buildCity(scene,data){
   const N=1536,distance=read(Uint8Array,N*N),areas=read(Uint8Array,N*N)
   const tex=new T.DataTexture(distance,N,N,T.RedFormat)
   tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
-  const mats=[surface(0xfaf8f3,'blocks',tex),surface(0x727982,'road',tex),surface(0xe7e5df,'walk',tex),
+  const lights=streetLights(scene,geometry[3])
+  const mats=[surface(0xfaf8f3,'blocks',tex,lights),surface(0x565c64,'road',tex,lights),surface(0xe7e5df,'walk',tex,lights),
     new T.MeshStandardMaterial({color:0x737e85,flatShading:true,side:T.DoubleSide,roughness:.52,metalness:.35})]
   geometry.forEach((g,i)=>{
     const m=new T.Mesh(g,mats[i])
@@ -91,8 +105,17 @@ export function buildCity(scene,data){
     areas[ix(p)]!==0&&!obstacles.some(o=>Math.abs(o[0]-p[0])<.8&&length(p,o)<o[2])
 
   // One draw call for each family of repeated objects.
-  const batches={},lamps=[]
+  const setCharging=chargingBays(scene,obstacles)
+  const batches={},lamps=[],materials=markings()
   const box=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,10),ball=new T.IcosahedronGeometry(1,1)
+  for(const mat of [materials.cycle,materials.concrete,materials.post]){
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.field={value:lights.field}
+      shader.uniforms.night=lights.night
+      shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;')
+      shader.fragmentShader='varying vec3 wp; uniform sampler2D field; uniform float night;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(.81,.53,.28)*texture2D(field,wp.xz/384.+.5).r*night;')
+    }
+  }
   const paint=new T.MeshStandardMaterial({color:0xfbf9ee,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
   const white=new T.MeshStandardMaterial({color:0xfaf9f4,flatShading:true})
   const frame=new T.MeshStandardMaterial({color:0x394551,metalness:.33,roughness:.5})
@@ -110,11 +133,10 @@ export function buildCity(scene,data){
     function at(t,s){return [a[0]+t*dx-s*dz,a[1]+t*dz+s*dx]}
     function bar(t,s,w,h){
       const [x,z]=at(t,s)
-      put('marks',box,paint,x,.006,z,w,.009,h,ang)
+      put('marks',box,paint,x,.018,z,w,.006,h,ang)
     }
     for(const side of [-1,1]){
-      bar(l/2,side*8.64,l-28,.14)
-      for(let t=17;t<l-15;t+=6)bar(t,side*3.45,2.9,.125)
+      streetDetails(put,at,l,ang,side,frame,paint,box,materials)
       for(let k=-8;k<=8;k++)bar(side===1?11.65:l-11.65,k,2.5,.5)
       bar(side===1?13.8:l-13.8,-side*4.3,.32,8.45)
       const id=side===1?i:j,vertical=Math.abs(dz)>.65
@@ -131,7 +153,7 @@ export function buildCity(scene,data){
       }
       for(let t=20;t<l-16;t+=17.6){
         const p=at(t,side*10.55)
-        if(!free(p)||!height(p)||length(p,[-24,11])<5)continue
+        if(!free(p)||!height(p)||length(p,[-24,11])<5||stations.some(s=>length(p,s.p)<6))continue
         const [x,z]=p
         obstacles.push([x,z,.53])
         put('trunk',rod,white,x,1.69,z,.113,3.12,.113)
@@ -147,19 +169,20 @@ export function buildCity(scene,data){
   for(const [name,{geo,mat,transforms}] of Object.entries(batches)){
     const mesh=new T.InstancedMesh(geo,mat,transforms.length)
     transforms.forEach((m,i)=>mesh.setMatrixAt(i,m))
-    mesh.castShadow=mat!==led&&mat!==paint;mesh.receiveShadow=mat!==led
+    mesh.castShadow=!['bicycle','marks','yellow','cycle','grates','drains','lights'].includes(name);mesh.receiveShadow=mat!==led
     if(name==='lights')signal=mesh
     scene.add(mesh)
   }
   const states=[0xff2529,0xffb213,0x09fa92,0x182331].map(c=>new T.Color(c))
-  function update(time){
+  function update(time,night,charging=-1){
+    lights.update(night);setCharging(charging)
     lamps.forEach(({id,vertical,k},i)=>{
       const t=phase(id,vertical,time)
       signal.setColorAt(i,states[k===(t<4.3?2:t<5?1:0)?k:3])
     })
     signal.instanceColor.needsUpdate=true
   }
-  return {walkable,height,free,update}
+  return {walkable,height,free,update,areas,distance,lights}
 }
 
 export function lighting(scene,renderer){
