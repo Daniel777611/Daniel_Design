@@ -37,10 +37,6 @@ kbd{font:500 12px Arial,sans-serif;display:inline-grid;place-items:center;border
 #status:empty{display:none}
 #stick{display:none;width:110px;height:110px;border-radius:50%;position:absolute;bottom:var(--bottom);left:var(--pad);background:#22293940;touch-action:none}
 #knob{background:#fffd;width:46%;height:46%;position:absolute;top:27%;left:27%;border-radius:50%;box-shadow:0 3px 13px #0002}
-#marker{position:absolute;display:flex;flex-direction:column;gap:3px;align-items:center;transform:translate(-50%,-100%);pointer-events:none;white-space:nowrap}
-#meters{background:#131825ed;color:#fff;border-radius:20px;padding:7px 14px;font-size:13px}
-#marker i{height:19px;width:2px;background:#fff}
-#marker i:before{content:"";display:block;background:var(--accent);width:8px;height:8px;border:2px solid #fff;border-radius:50%;transform:translate(-5px,15px)}
 #phone{position:absolute;right:7%;top:50%;transform:translateY(-50%);width:min(360px,42vh,85vw);z-index:3;container-type:inline-size}
 #deviceFrame{position:relative;aspect-ratio:1125/2436;border-radius:13%/6%;background:#000;overflow:hidden;box-shadow:0 0 0 6px #0b0b0d,0 0 0 7px #999,0 30px 80px #0c122878}
 #tracker,#art{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -80,6 +76,14 @@ kbd{font:500 12px Arial,sans-serif;display:inline-grid;place-items:center;border
 #cancel,#getOn{width:70%;height:6%;left:15%;bottom:5.1%;font-size:4.6cqw}
 #getOn{height:7%;bottom:5%;background:var(--accent)}
 #phone #getOn:hover{background:#ff2235}
+#mapPad{position:absolute;inset:31% 0 28%;touch-action:none;cursor:crosshair}
+#mapPad:active{cursor:grabbing}
+#mapZoom{position:absolute;right:4%;top:35%;display:grid;background:#171920ea;border:1px solid #ffffff21;border-radius:7cqw}
+#choose #mapZoom button{position:relative;font-size:6.7cqw;font-weight:400;width:11cqw;height:11cqw}
+#mapZoom button+button:before{content:"";position:absolute;inset:0 22% auto;height:1px;background:#ffffff30}
+#phone #fare{top:75%;font-size:4.5cqw;letter-spacing:-.01em}
+#phone #confirm{top:80%;height:7.8%}
+#phone #onBoard{top:88.8%;width:70%;left:15%;height:7.2%;font-size:4.6cqw;color:#abf3f6;font-weight:500}
 #appMessage{bottom:34%;background:#191b20eb;left:6%;width:88%;text-align:center;border-radius:10px;color:white;padding:12px;font-size:4.7cqw}
 #views{position:absolute;left:50%;top:var(--top);transform:translateX(-50%);display:flex;padding:4px;border-radius:40px;white-space:nowrap}
 #views button{height:38px;padding:0 16px;font-size:14px}
@@ -90,7 +94,7 @@ kbd{font:500 12px Arial,sans-serif;display:inline-grid;place-items:center;border
 #view.target{cursor:pointer}
 #light.day svg{fill:#fff}
 .app nav{margin-left:auto}
-.app #dock,.app #stick,.app .hints,.app #identity,.app #marker,.locked .hints,.locked #stick{display:none}
+.app #dock,.app #stick,.app .hints,.app #identity,.locked .hints,.locked #stick{display:none}
 @media(min-width:701px) and (min-height:561px){.app nav{margin-left:0}.app header{justify-content:flex-start}}
 @media (hover:hover){button:hover{background-color:#454d5b}.action:hover{background:#e60c1c}}
 @media (pointer:coarse),(max-width:1050px){

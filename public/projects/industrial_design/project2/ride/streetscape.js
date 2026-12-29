@@ -109,15 +109,17 @@ export function chargingBays(scene,obstacles){
     }
     block(rubber,0,.015,0,1.58,.03,2.5)
     for(const x of [-.685,.685])block(line,x,.033,0,.043,.008,2.29)
-    block(housing,0,.45,-.96,1.32,.9,.36)
-    block(line,0,.98,-1.11,1.34,.17,.58)
-    block(housing,0,1.51,-1.15,.19,1.1,.19)
-    block(label,0,2.02,-1.16,1.03,.53,.22)
-    block(strip,0,.81,-.77,1.22,.043,.04)
-    block(strip,0,.16,-.762,1.23,.045,.04)
+    // The side terminal leaves a clear, continuous path out of the stand.
+    block(housing,.99,.45,0,.36,.9,1.32)
+    block(line,1.04,.98,0,.58,.17,1.34)
+    block(housing,1.08,1.51,0,.19,1.1,.19)
+    block(label,1.08,2.02,0,1.03,.53,.22)
+    group.children.at(-1).rotation.y=-Math.PI/2
+    block(strip,.795,.81,0,.04,.043,1.22)
+    block(strip,.795,.16,0,.04,.045,1.23)
     for(const dx of [-.72,.72])block(strip,dx,.04,0,.036,.024,2.24)
-    obstacles.push([...r.point(span+1,10.97),.88])
+    obstacles.push([...r.point(span,12),.95],[...p,.91])
     return strip
   })
-  return i=>states.forEach((mat,j)=>mat.color.setHex(i===j?0x45ffb9:0x669999))
+  return ()=>states.forEach((mat,j)=>mat.color.setHex(stations[j].occupied?0x45ffb9:0x669999))
 }

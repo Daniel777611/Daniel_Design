@@ -257,17 +257,19 @@ export function traffic(scene,lamps){
     return along
   }
   return (time,person,zo,night,dt)=>{
-    let space=Infinity
     const shuttles=zo.filter(Boolean)
     gates.begin(flows)
     // Give an approaching ZO priority over new, conflicting turns.
-    const rider=zo[0]
-    if(rider?.path){
+    for(const rider of shuttles){
+      rider.room=Infinity
+      for(const other of shuttles)if(other!==rider&&Math.cos(rider.angle-other.angle)>.45)
+        rider.room=Math.min(rider.room,Math.max(0,clearance(rider,other.pos,1)-1.75))
+      if(!rider.path)continue
       gates.register(rider.path,true)
       for(const s of rider.path.stops){
         const gap=s.at-rider.d
         if(gap<0||gap>10||phase(s.id,s.vertical,time)>=4.3)continue
-        if(gates.blocked(s))space=Math.min(space,gap)
+        if(gates.blocked(s))rider.room=Math.min(rider.room,gap)
         else gates.occupy({...rider,bike:true,d:s.at})
       }
       gates.occupy({...rider,bike:true})
@@ -297,8 +299,8 @@ export function traffic(scene,lamps){
       if(f.path.stops.some(s=>prev+reach<=s.at+.02&&f.d+reach>s.at+.02))gates.occupy(f)
       f.cycle+=travel*1.45
       f.pos=f.path.sample(f.d);f.angle=f.path.angle(f.d)
-      if(zo[0]&&Math.cos(f.angle-zo[0].angle)>.45)
-        space=Math.min(space,clearance(zo[0],f.pos,f.bike?1.18:1.69)-(f.bike?2:3.2))
+      for(const z of shuttles)if(Math.cos(f.angle-z.angle)>.45)
+        z.room=Math.min(z.room,Math.max(0,clearance(z,f.pos,f.bike?1.18:1.69)-(f.bike?2:3.2)))
     }
     headlamps(person,night)
     for(const m of batches.values())m.count=0
@@ -316,6 +318,6 @@ export function traffic(scene,lamps){
         buffer.needsUpdate=true
       }
     }
-    return Math.max(0,space)
+    return zo[0]?.room??Infinity
   }
 }

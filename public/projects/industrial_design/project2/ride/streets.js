@@ -47,7 +47,7 @@ export function closest(pos){
 
 const links=junctions.map(()=>[])
 for(const [a,b] of roads){links[a].push(b);links[b].push(a)}
-export function options(from,to){
+export function options(from,to,count=3){
   const head=roads[from.edge][from.side>0?1:0],tail=roads[to.edge][to.side>0?0:1]
   const before=roads[from.edge].find(n=>n!==head),after=roads[to.edge].find(n=>n!==tail)
   const queue=[{ids:[head],cost:0}],results=[]
@@ -55,16 +55,18 @@ export function options(from,to){
     results.push(lanePath([from.p,to.p]))
   // Enter and leave each stop in the direction of its bicycle lane.
   // A route may work around a block but cannot reverse in the middle of a road.
-  while(queue.length&&results.length<3){
+  while(queue.length&&results.length<count){
     queue.sort((a,b)=>b.cost-a.cost)
     const {ids,cost}=queue.pop(),last=ids.at(-1),prior=ids.at(-2)??before
     if(last===tail&&prior!==after){
       results.push(lanePath([from.p,...ids.map(n=>junctions[n]),to.p]))
-      continue
+      if(ids.length>1)continue
     }
     for(const n of links[last]){
-      if(n===prior||ids.includes(n)&&n!==tail||ids.length>11)continue
-      queue.push({ids:[...ids,n],cost:cost+length(junctions[last],junctions[n])})
+      // Revisit an intersection from a different direction when approaching
+      // the opposite curb requires circling a block. Never repeat an edge.
+      if(n===prior||ids.length>14||ids.some((v,i)=>v===last&&ids[i+1]===n))continue
+      queue.push({ids:[...ids,n],cost:cost+length(junctions[last],junctions[n])+(ids.includes(n)?200:0)})
     }
   }
   return results.sort((a,b)=>a.total-b.total)
@@ -109,22 +111,83 @@ function trace(pts,dist,stops=[]){
   }
   return {sample,pts,dist,stops,total,angle:d=>heading(sample(d-.38),sample(d+.38))}
 }
-export function approach(pickup){
-  const a=junctions[roads[pickup.edge][pickup.side>0?0:1]]
-  const line=roadLine(a,pickup.p)
-  const start=line.point(Math.max(10,line.size-29))
-  return lanePath([start,pickup.p])
+
+// These short street names belong to the virtual district, not a geocoder.
+// Even and odd numbers identify the two curbs on each road.
+const names=['Aster','Bay','Cedar','Dale','Elm','Ferry','Grove','Hill','Ivy','Juniper','King',
+  'Lake','Mill','North','Oak','Park','Quay','River','Stone','Tower','Union','Vale','West']
+export const streetNames=names.map((n,i)=>n+(i<11?' St':' Ave'))
+export function pinned(pos){
+  const target=closest(pos)
+  const number=2*Math.round(target.t*50)+(target.side<0?1:0)
+  return {...target,name:number+' '+streetNames[target.edge],pin:pos}
 }
-export const stations=destinations.map(stop=>{
-  const target=junctions[roads[stop.edge][stop.side>0?1:0]]
-  const r=roadLine(stop.p,target)
-  const pts=[],dist=[]
-  const span=23
-  for(let i=0;i<=60;i++){
-    const u=i/60,t=clamp((u-.47)/.46,0,1)
-    const p=r.point(u*span,mix(CYCLE,10.97,t*t*(3-2*t)))
-    dist.push(i?dist[i-1]+length(pts.at(-1),p):0)
-    pts.push(p)
+export function lookUp(value){
+  const text=value.trim().toLowerCase().replace(/\s+/g,' ')
+  if(!text)return null
+  const saved=destinations.find(d=>d.name.toLowerCase()===text)
+  if(saved)return saved
+  const parts=/^(?:(\d{1,2}) )?([a-z]+)(?: (?:st|ave|street|avenue))?$/.exec(text)
+  if(!parts)return null
+  const edge=names.findIndex(n=>n.toLowerCase()===parts[2])
+  if(edge<0)return null
+  const n=Number(parts[1]||50)
+  const spot=stop('','',edge,Math.floor(n/2)/50,n%2?-1:1)
+  const size=length(...roads[edge].map(i=>junctions[i]))
+  const t=clamp(spot.t,18/size,1-18/size)
+  return pinned(stop('','',edge,t,spot.side).curb)
+}
+
+function join(...pieces){
+  const pts=[],dist=[],stops=[]
+  let offset=0
+  for(const path of pieces){
+    for(let i=pts.length?1:0;i<path.pts.length;i++){
+      pts.push(path.pts[i])
+      dist.push(offset+path.dist[i])
+    }
+    for(const s of path.stops)stops.push({at:s.at+offset,end:s.end+offset,id:s.id,vertical:s.vertical,right:s.right,bend:s.bend})
+    offset+=path.total
   }
-  return {p:pts.at(-1),path:trace(pts,dist),r,span,edge:stop.edge,side:stop.side}
+  return trace(pts,dist,stops)
+}
+
+// Position each physical stand on a surveyed, clear sidewalk segment. The
+// approach and exit curves meet the bike lane tangent to its direction.
+export const stations=[
+  [3,1,90],[19,-1,89],[7,1,99],[4,1,78,true],[4,1,63,true],
+  [3,1,35,true],[19,-1,40,true],[7,1,34,true],[1,-1,74,true],
+  [12,1,34,true],[22,-1,60,true],[0,1,100],[8,-1,94],[10,1,44],[21,1,48],[5,1,53],[16,-1,36]
+].map(([edge,side,span,occupied=false],index)=>{
+  const [a,b]=roads[edge].map(i=>junctions[i])
+  const r=side>0?roadLine(a,b):roadLine(b,a)
+  const port=sign=>stop('','',edge,side>0?(span+sign*8)/r.size:1-(span+sign*8)/r.size,side)
+  function ramp(sign){
+    const pts=[],dist=[]
+    for(let i=0;i<=32;i++){
+      const u=sign>0?i/32:1-i/32
+      const p=r.point(span+sign*u*8,mix(10.97,CYCLE,u*u*(3-2*u)))
+      dist.push(i?dist.at(-1)+length(pts.at(-1),p):0)
+      pts.push(p)
+    }
+    return trace(pts,dist)
+  }
+  return {index,occupied,p:r.point(span,10.97),r,span,edge,side,
+    angle:heading(r.point(0),r.point(1)),entry:port(-1),exit:port(1),out:ramp(1),into:ramp(-1)}
 })
+export function servicePath(bay,stop,outbound){
+  const from=outbound?bay.exit:stop,to=outbound?stop:bay.entry
+  const link=options(from,to,1)[0]
+  if(!link)return null
+  const trip=outbound?join(bay.out,link):join(link,bay.into)
+  trip.bay=bay
+  trip.heightAt=d=>{
+    const t=clamp((outbound?d:trip.total-d)/bay.out.total,0,1)
+    return .19*(1-smoothStep(.22,.55,t))
+  }
+  return trip
+}
+function smoothStep(lo,hi,t){
+  const u=clamp((t-lo)/(hi-lo),0,1)
+  return u*u*(3-2*u)
+}

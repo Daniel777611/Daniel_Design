@@ -37,13 +37,12 @@
 <div id="views" class="glass" hidden aria-label="Ride camera">
   <button data-view="first">First person</button><button data-view="front">Front view</button><button data-view="follow">Follow</button>
 </div>
-<div id="marker"><span id="meters"></span><i></i></div>
 <div id="tips" class="glass" hidden>
   <strong>How to ride</strong>
   <button class="circle" id="hideHelp" aria-label="Close help"><svg><use href="#close"/></svg></button>
   <p>Walk with WASD, the arrow keys or the thumbstick. Drag the view to look around.</p>
-  <p>Confirm your pickup, choose Home, Company or Shopping, then tap Let’s Go. You can put the phone away while ZO approaches.</p>
-  <p>Get on and choose a path on the display. Press the red key to start, stop or resume. Drag in first person to look down at the controls.</p>
+  <p>Pick a stop or choose on board. Tap the map or drag it under the target. A pin uses the nearest bike lane. Search uses city names such as 50 Elm St.</p>
+  <p>Follow ZO from the charging station on your phone. On board, tap Change stop to edit the destination. Choose a path on the display. Press the red key to start, stop or resume. Drag in first person to look down at the controls.</p>
   <p>At your stop, check out or choose another place. Face ID, fares and travel times are simulated. No camera or payment is used.</p>
   <small>P &nbsp; Phone · E &nbsp; Board · V &nbsp; View · F &nbsp; Display · Space &nbsp; Start / Stop</small>
 </div>
@@ -69,10 +68,16 @@
       <button id="confirmPickup" class="action">Pick me up here</button>
     </div>
     <div id="choose" hidden>
-      <input id="search" placeholder="Enter destination" aria-label="Destination" autocomplete="off" maxlength="18" enterkeyhint="go">
+      <input id="search" placeholder="Place or street · 50 Elm St" aria-label="Destination" autocomplete="off" maxlength="18" enterkeyhint="go">
       <div id="places"></div>
-      <div id="fare"></div>
+      <div id="mapPad" role="application" aria-label="Drag to move the map or tap to set your stop"></div>
+      <div id="mapZoom">
+        <button id="zoomIn" aria-label="Zoom in">+</button>
+        <button id="zoomOut" aria-label="Zoom out">−</button>
+      </div>
+      <div id="fare" role="status"></div>
       <button id="confirm" class="action">Let's Go</button>
+      <button id="onBoard">Choose on board →</button>
     </div>
     <div id="dispatch" hidden>
       <div id="dispatchTo"></div>

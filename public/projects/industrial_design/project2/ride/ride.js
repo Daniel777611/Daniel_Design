@@ -1,5 +1,6 @@
 import * as T from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js'
 import {lighting,buildCity,unpack} from './city.js'
+import {createFleet} from './fleet.js'
 import {traffic} from './traffic.js'
 import {commuters} from './district.js'
 import {models} from './models.js'
@@ -7,7 +8,7 @@ import {cartography} from './cartography.js'
 import {createApp} from './phone.js'
 import {illuminate} from './illumination.js'
 import {createDisplay} from './map.js'
-import {mix,lerp,length,clamp,heading,closest,phase,options,approach,destinations,stations} from './streets.js'
+import {mix,lerp,length,clamp,heading,closest,phase,options,lookUp,destinations} from './streets.js'
 
 const $=id=>document.getElementById(id)
 const exit=()=>{
@@ -30,12 +31,7 @@ async function start(){
   const {rider,zo,pose,wheel,contact,meshes}=models(scene,assets)
   const pedestrians=commuters(scene,meshes,city),moveTraffic=traffic(scene,city.lights)
   const vehicleLights=illuminate(zo,meshes)
-  const returning=zo.clone()
-  const returnWheel=returning.children[zo.children.indexOf(wheel)]
-  // Keep the original light strips on a returning vehicle after a new call.
-  // The new vehicle owns the live spot and point lights.
-  for(const child of [...returning.children])if(child.isLight)returning.remove(child)
-  returning.visible=false;scene.add(returning)
+  const fleet=createFleet(scene,zo,wheel)
   const smooth=(a,b,dt,k)=>mix(a,b,1-Math.exp(-k*dt))
   const turn=(a,b,dt,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-k*dt))
   const stride=(p,yaw,s)=>[p[0]-s*Math.sin(yaw),p[1]-s*Math.cos(yaw)]
@@ -47,10 +43,10 @@ async function start(){
   const flags=['walk','arrived']
   const roadPitch=.065
   let selected=0,query='',paused=false,night=true,view='follow',focused=false,lookPitch=roadPitch,lookYaw=0
-  let dock=null,clearance=Infinity
+  let dock=null,clearance=Infinity,editFrom,editStage,mapDrag=null
   let pitchNow=roadPitch,yawNow=0
   const screenAngle=Math.atan2(2.004-1.285,.545-.11)
-  const onboard=()=>['face','paths','ride','finish','keyboard','thanks'].includes(stage)
+  const onboard=()=>['face','paths','ride','finish','choose','keyboard','thanks'].includes(stage)
   const riding=()=>onboard()||stage==='mount'||stage==='dismount'
   const first=()=>onboard()&&view==='first'
   // 36 mm full-frame gate, cropped to the viewport. The instrument
@@ -68,16 +64,18 @@ async function start(){
   }
   resize()
   addEventListener('resize',resize)
-  const choices=destinations.map(d=>d.name)
-  const match=str=>choices.findIndex(s=>s.toLowerCase()===str.trim().toLowerCase())
   const views=[...document.querySelectorAll('[data-view]')]
   const map=cartography(city)
-  const device=createApp(destinations,{map,refresh:updateUI,match,request,board:getOn,close:()=>showPhone(false),cancel:()=>{
-    zo.visible=false;tracking=false
+  const device=createApp(destinations,{map,refresh:updateUI,request,board:getOn,close:()=>showPhone(false),cancel:()=>{
+    if(stage!=='pickup')return
+    dock=fleet.release(pickup,car,direction,{path,at,speed})
+    tracking=false
     showPhone(false);switchStage('walk')
   }})
-  const display=createDisplay(zo,{motor,select:selectRoute,checkout,another,key:inputKey,destination:continueTo},map)
+  const display=createDisplay(zo,{motor,select:selectRoute,checkout,another,key:inputKey,destination:continueTo,
+    keyboard:()=>{query='';switchStage('keyboard')},back:backFromMap},map)
   function resetControl(){
+    mapDrag=null
     keys.clear();walkX=walkY=0;movingFinger=drag=null
     $('knob').style.transform=''
     canvas.classList.remove('target')
@@ -91,7 +89,7 @@ async function start(){
     if(open){
       display.preload()
       if(flags.includes(stage))pickup=closest(person)
-      device.open(stage,person)
+      device.open(stage,pickup)
       $('putAway').focus({preventScroll:true})
     }else device.close()
     updateUI()
@@ -105,21 +103,21 @@ async function start(){
     updateUI()
   }
   function request(dest){
-    if(!flags.includes(stage))return
-    if(dock&&!dock.separate){
-      dock.separate=true
-      returnWheel.rotation.x=wheel.rotation.x
-    }
-    to=dest;pickup=closest(person)
-    trips=options(pickup,to)
-    path=approach(pickup);car=path.sample(0);direction=path.angle(0)
-    zo.visible=true;tracking=true
+    if(!flags.includes(stage))return false
+    const from=closest(person),dispatch=fleet.dispatch(from)
+    if(!dispatch)return false
+    dock=null
+    to=dest;pickup=from
+    trips=to?options(pickup,to):[]
+    path=dispatch;car=path.sample(0);direction=path.bay.angle
+    tracking=true
     switchStage('pickup')
+    return true
   }
   function getOn(){
     if(stage!=='ready')return
     showPhone(false)
-    origin=person;selected=0;path=trips[0];tracking=true;orbit=0
+    origin=person;selected=0;path=trips[0]||path;tracking=true;orbit=0
     switchStage('mount')
   }
   function changeView(name,focus=false){
@@ -152,32 +150,45 @@ async function start(){
     switchStage('thanks');changeView('first',true)
   }
   function another(){
-    if(stage!=='finish')return
-    query='';switchStage('keyboard');changeView('first',true)
+    if(!['paths','finish','face'].includes(stage))return
+    editStage=stage
+    editFrom=stage==='finish'?to:pickup
+    display.picker.reset(editFrom,stage==='paths'?to:null)
+    query='';switchStage('choose');changeView('first',true)
   }
-  function continueTo(index){
-    if(stage!=='keyboard')return
-    const destination=destinations[index]
-    if(!destination||destination===to){
-      query=''
-      $('status').textContent=destination?'You’re already here. Try another stop.':'Choose Home, Company or Shopping.'
+  function backFromMap(){
+    if(editStage==='face'){
+      // No destination was chosen on the phone. The rider can still get off.
+      to={...pickup,name:'Pickup'}
+      switchStage('dismount')
+      return
+    }else switchStage(editStage)
+    changeView('first',true)
+  }
+  function continueTo(destination){
+    if(stage!=='choose')return
+    if(!destination||length(editFrom.curb,destination.curb)<=8){
+      $('status').textContent=destination?'Choose a stop farther away.':'Tap the map to set a stop.'
       lastUI=time+1.7
       return
     }
-    pickup=to;to=destination
+    pickup=editFrom;to=destination
     trips=options(pickup,to);selected=0;path=trips[0]
     switchStage('paths');changeView('first',true)
   }
   function inputKey(k){
-    if(k==='Escape')switchStage('finish')
-    else if(k==='Enter')continueTo(match(query))
-    else if(k==='Backspace')query=query.slice(0,-1)
-    else if(/^[a-z]$/i.test(k)&&query.length<15)query+=k
+    if(k==='Escape')switchStage('choose')
+    else if(k==='Enter'){
+      const found=lookUp(query)
+      if(found){display.picker.select(found,true);switchStage('choose')}
+      else{$('status').textContent='Try a street on the map, such as 50 Elm St.';lastUI=time+2}
+    }else if(k==='Backspace')query=query.slice(0,-1)
+    else if(/^[a-z0-9 ]$/i.test(k)&&query.length<21)query+=k
   }
   function updateUI(){
     const ready=stage==='ready',on=onboard(),enroute=stage==='ride'
     const remaining=Math.max(0,Math.ceil((path?.total||0)-at))
-    const label=stage==='walk'?'City ride':stage==='arrived'?previous:on?'To '+to.name:'Pickup'
+    const label=stage==='walk'?'City ride':stage==='arrived'?previous:on&&to?'To '+to.name:'Pickup'
     if($('zone').textContent!==label)$('zone').textContent=label
     $('primary').hidden=!ready
     if(ready&&!$('primary').textContent)$('primary').textContent='Get on ZO  →'
@@ -197,11 +208,11 @@ async function start(){
       paths:focused?'Path '+(selected+1)+'  ·  Choose a path, then press Start':'View the display to choose a path',
       ride:paused?'Ride paused':wait?'Waiting at the light':
         first()&&!focused&&elapsed<5?'Drag down to see the controls':
-        to.name+'   ·   '+Math.round(100*at/(path?.total||1))+'%',
-      finish:focused?'Arrived at '+to.name:'View the display to check out',
-      keyboard:'Choose a different stop',
+        to?.name+'   ·   '+Math.round(100*at/(path?.total||1))+'%',
+      finish:focused?'Arrived at '+to?.name:'View the display to check out',
+      choose:'Tap or drag the map to choose a stop',keyboard:'Search the city map',
       thanks:'Trip complete',
-      dismount:'Arriving at '+to.name,arrived:previous+'  ·  '+(dock?.done?'ZO is charging':'ZO is returning to charge')
+      dismount:'Arriving at '+to?.name,arrived:previous+'  ·  '+(dock?.done?'ZO is charging':'ZO is returning to charge')
     }[stage]
     if($('status').textContent!==status)$('status').textContent=status
     if(app)device.update(stage,{person,face,car,direction,path,at:ready?path.total:at,pickup,to})
@@ -228,9 +239,11 @@ async function start(){
       if(!$('tips').hidden)$('tips').hidden=true
       else if(app)showPhone(false)
       else if(stage==='keyboard')inputKey('Escape')
+      else if(stage==='choose')backFromMap()
       else exit()
     }else if(stage==='keyboard'&&focused&&!['Tab','Shift'].includes(e.key)){e.preventDefault();inputKey(e.key)}
     else if(onboard()){
+      if(stage==='choose'&&e.key==='Enter'){e.preventDefault();continueTo(display.picker.target);return}
       if(e.code==='KeyV')changeView(views[(views.findIndex(b=>b.dataset.view===view)+1)%3].dataset.view)
       if(e.code==='KeyF')toggleDisplay()
       if(e.code==='Space'){e.preventDefault();motor()}
@@ -244,12 +257,16 @@ async function start(){
   addEventListener('blur',resetControl)
   canvas.onpointerdown=e=>{
     if(app){showPhone(false);return}
-    if(drag)return
+    if(drag||mapDrag!==null)return
     canvas.setPointerCapture(e.pointerId)
+    if(stage==='choose'&&first()&&display.gesture('begin',camera,e)){
+      mapDrag=e.pointerId;return
+    }
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}
     tracking=false;$('tips').hidden=true
   }
   canvas.onpointermove=e=>{
+    if(e.pointerId===mapDrag){display.gesture('move',camera,e);return}
     if(!drag){
       canvas.classList.toggle('target',onboard()&&first()&&!!display.hit(camera,e,stage,false))
       return
@@ -270,10 +287,14 @@ async function start(){
     drag.x=e.clientX;drag.y=e.clientY
   }
   canvas.onpointerup=e=>{
+    if(e.pointerId===mapDrag){display.gesture('end',camera,e);mapDrag=null;return}
     if(e.pointerId===drag?.id&&!drag.moved&&first())display.hit(camera,e,stage,true)
     drag=null
   }
-  canvas.onlostpointercapture=()=>drag=null
+  canvas.onlostpointercapture=e=>{
+    if(e.pointerId===mapDrag){display.gesture('cancel',camera,e);mapDrag=null}
+    drag=null
+  }
   const stick=$('stick')
   function tilt(e){
     if(e.pointerId!==movingFinger)return
@@ -314,6 +335,10 @@ async function start(){
     const ride=stage==='ride'
     let room=Math.min(path.total-at,clearance),limit=ride?7.6:5.6
     wait=false
+    if(!ride){
+      if(elapsed<.9)return
+      if(at<path.bay.out.total)limit=2.45
+    }
     for(const s of path.stops){
       if(s.bend&&at>s.at-5&&at<s.end)limit=Math.min(limit,s.right?3.65:6.1)
       if(s.at<at-.05||s.clear)continue
@@ -330,6 +355,7 @@ async function start(){
     const delta=Math.min(room,speed*dt)
     at+=delta
     car=path.sample(at)
+    if(!ride)zo.position.y=path.heightAt(at)
     direction=turn(direction,path.angle(at),dt,10)
     wheel.rotation.x-=delta/.18
     if(ride){
@@ -338,6 +364,7 @@ async function start(){
       yaw=turn(yaw,heading(path.sample(Math.max(0,at-1)),path.sample(Math.min(path.total,at+4)))+orbit+(view==='front'?Math.PI:0),dt,4.2)
     }
     if(path.total-at<.015){
+      car=path.sample(path.total)
       if(ride){
         const side=heading(to.p,to.curb)
         // Use a free spot on the pavement, away from the street furniture.
@@ -361,7 +388,7 @@ async function start(){
     person=pos
     board=ease(clamp((f-.64)/.36,0,1))
     if(entering){
-      direction=turn(direction,path.angle(0),dt,5)
+      if(to)direction=turn(direction,path.angle(0),dt,5)
       face=turn(face,f<.55?heading(origin,car):direction,dt,10)
       yaw=turn(yaw,direction+orbit,dt,3.7)
       pitch=smooth(pitch,.245,dt,4)
@@ -377,33 +404,17 @@ async function start(){
       }
       else{
         previous=to.name;tracking=true
-        const index=destinations.indexOf(to)
-        dock={index,path:stations[index].path,d:0,v:0,pos:car,angle:direction,done:false,separate:false}
-        returning.visible=false
+        dock=fleet.release(to,car,direction)
         switchStage('arrived')
       }
     }
   }
   function returnToBay(dt){
+    fleet.update(time,dt)
     if(!dock)return
-    const d=dock,remain=d.path.total-d.d
-    const approach=mix(3.35,4.9,ease(clamp((remain-11)/5,0,1)))
-    d.v=Math.min(d.v+dt*2.45,approach,Math.sqrt(5.6*remain))
-    const advance=Math.min(remain,d.v*dt)
-    d.d+=advance;d.pos=d.path.sample(d.d);d.angle=d.path.angle(d.d)
-    d.done=d.d>=d.path.total-.001
-    const rise=ease(clamp((d.d-13.5)/4.4,0,1))*.19
-    if(d.separate){
-      returnWheel.rotation.x-=advance/.18
-      returning.visible=true
-      returning.position.set(d.pos[0],rise,d.pos[1]);returning.rotation.y=d.angle
-    }else{
-      car=d.pos;direction=d.angle
-      zo.position.y=rise
-      wheel.rotation.x-=advance/.18
-    }
+    car=dock.pos;direction=dock.angle
     if(stage==='arrived'&&tracking&&!drag){
-      const aim=heading(person,d.pos)
+      const aim=heading(person,dock.pos)
       yaw=turn(yaw,aim-.4,dt,5)
       face=turn(face,aim,dt,4)
       pitch=smooth(pitch,.13,dt,3)
@@ -428,7 +439,6 @@ async function start(){
       camera.fov=Math.abs(camera.fov-desired)<.015?desired:smooth(camera.fov,desired,dt,12)
       camera.clearViewOffset()
       camera.updateMatrixWorld()
-      $('marker').hidden=true
       return
     }
     pitchNow=roadPitch;yawNow=0
@@ -453,13 +463,26 @@ async function start(){
     camera.position.set(cx,pivot+range*Math.sin(pitch)+top,cz)
     // Track the unoccupied vehicle into its bay, then return to the pedestrian.
     const focus=point.set(x,pivot,z)
-    if(dock&&stage==='arrived'&&!dock.separate){
+    // Open on the actual stand and keep the departure visible behind the phone.
+    const departure=stage==='pickup'&&tracking&&elapsed<5.8
+    if(departure){
+      const {r,span}=path.bay
+      const [a,b]=r.point(span+5+at*.87,6.15)
+      // Along a single block, glide back to the waiting pedestrian. Avoid
+      // sweeping through buildings for pickups around a corner.
+      const t=path.stops.length?1:1-ease(clamp((elapsed-3.3)/2.5,0,1))
+      camera.position.x=mix(camera.position.x,a,t)
+      camera.position.y=mix(camera.position.y,1.83,t)
+      camera.position.z=mix(camera.position.z,b,t)
+      focus.set(mix(x,car[0],t),mix(pivot,.95,t),mix(z,car[1],t))
+    }
+    if(dock&&stage==='arrived'){
       if(dock.done)dock.hold=(dock.hold||0)+dt
-      const follow=tracking&&!app&&!(dock.hold>3.6)
+      const follow=tracking&&!app&&!(dock.hold>3.6)&&length(person,car)<27
       const blend=follow?ease(clamp((dock.d-.25)/6,0,1)):0
       dock.mix=smooth(dock.mix||0,blend,dt,follow?5:3)
-      const s=stations[dock.index],t=dock.mix
-      const [a,b]=s.r.point(dock.d-4.25,4.25+1.4*clamp(dock.d/23,0,1))
+      const t=dock.mix
+      const [a,b]=stride(stride(car,direction,-4.8),direction+Math.PI/2,3.65)
       camera.position.x=mix(camera.position.x,a,t)
       camera.position.y=mix(camera.position.y,2.45,t)
       camera.position.z=mix(camera.position.z,b,t)
@@ -471,36 +494,23 @@ async function start(){
     camera.clearViewOffset()
     camera.updateMatrixWorld()
     let targetOffset=0
-    if(tracking&&(stage==='pickup'||stage==='ready'||stage==='arrived')){
+    if((!departure||elapsed>5.15)&&tracking&&(stage==='pickup'||stage==='ready'||stage==='arrived')){
       point.copy(zo.position);point.y+=.73;point.project(camera)
       if(point.z<1)targetOffset=clamp(point.x*.49,-.42,.42)
     }
     if(app&&innerWidth>700&&innerHeight>560)targetOffset+=.31
     offset=smooth(offset,targetOffset,dt,9)
     if(Math.abs(offset)>.001)camera.setViewOffset(innerWidth,innerHeight,innerWidth*offset*.5,0,innerWidth,innerHeight)
-    const nearing=stage==='ride'&&path.total-at<53
-    const watching=stage==='arrived'&&dock&&!dock.separate
-    const mark=stage==='ready'||stage==='pickup'||nearing||watching
-    $('marker').hidden=!mark
-    if(mark){
-      if(nearing)point.set(to.curb[0],1.65,to.curb[1])
-      else {point.copy(zo.position);point.y+=1.56}
-      point.project(camera)
-      if(point.z>1||point.z<0||Math.abs(point.x)>1.12||nearing&&path.total-at<4)$('marker').hidden=true
-      $('marker').style.left=clamp(50+point.x*50,12,88)+'%'
-      $('marker').style.top=clamp(50-point.y*50,18,75)+'%'
-      $('meters').textContent=watching?(dock.done?'Charging':'Returning to dock'):nearing?to.name:stage==='ready'?'ZO  ·  Ready':'ZO  ·  '+Math.ceil(length(car,person))+' m'
-    }
   }
   function update(dt){
     time+=dt;elapsed+=dt
-    const active=zo.visible?{pos:car,angle:direction,path:stage==='ride'?path:null,d:at}:null
-    clearance=moveTraffic(time,person,[active,dock?.separate?dock:null],night,dt)
+    const active=zo.visible&&!dock?{pos:car,angle:direction,path:stage==='ride'||stage==='pickup'?path:null,d:at}:null
+    clearance=moveTraffic(time,person,[active,...fleet.traffic()],night,dt)
     walk*=Math.exp(-dt*8)
     if(flags.includes(stage))explore(dt)
     else if((stage==='ride'&&!paused)||stage==='pickup')drive(dt)
     else if(stage==='mount'||stage==='dismount')boardVehicle(dt)
-    else if(stage==='face'&&elapsed>1.7)switchStage('paths')
+    else if(stage==='face'&&elapsed>1.7){if(to)switchStage('paths');else another()}
     else if(stage==='thanks'&&elapsed>1.7)switchStage('dismount')
     if(stage==='paths'){
       direction=turn(direction,path.angle(0),dt,4)
@@ -511,16 +521,16 @@ async function start(){
     const h=city.height(person)
     rider.position.set(person[0],smooth(rider.position.y,h+board*.301,dt,30),person[1])
     rider.rotation.y=face
-    zo.position.set(car[0],dock&&!dock.separate?zo.position.y:0,car[1])
+    zo.position.set(car[0],dock||stage==='pickup'?zo.position.y:0,car[1])
     zo.rotation.y=direction
     contact.visible=board<.1
     pose(time,step,walk,app&&!riding(),board)
     pedestrians(time,person)
-    city.update(time,night,dock?.done?dock.index:-1)
+    city.update(time,night)
     cameraFollow(dt)
     lights(...person,night)
     vehicleLights(night,paused||wait||stage==='ready'||stage==='finish')
-    display.draw(stage,selected,stage==='ride'?at/path.total:0,paused,query,choices,elapsed,{trips,car,direction,to,at,time,wait})
+    display.draw(stage,selected,stage==='ride'?at/path.total:0,paused,query,elapsed,{trips,car,direction,to,at,time,wait})
     if(time-lastUI>.12){updateUI();lastUI=time}
     renderer.render(scene,camera)
   }

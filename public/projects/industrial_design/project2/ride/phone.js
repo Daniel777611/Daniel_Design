@@ -1,24 +1,26 @@
-import {length,options} from './streets.js'
+import {length,lookUp} from './streets.js'
+import {destinationMap} from './cartography.js'
 
 const $=id=>document.getElementById(id)
 export function createApp(destinations,actions){
   const ctx=$('tracker').getContext('2d')
   ctx.setTransform(3,0,0,3,0,0)
-  let preview,shown,previous
-  let screen='',timer,notice,selected
-  const input=$('search')
-  const places=destinations.map((stop,i)=>{
+  const picker=destinationMap(actions.map,[0,208,300,249])
+  let screen='',timer,notice,shown,lastPickup
+  const input=$('search'),pad=$('mapPad')
+  const places=destinations.map(stop=>{
     const element=document.createElement('button')
-    element.setAttribute('aria-label',stop.name)
     element.textContent=stop.name
-    element.onclick=()=>choose(i)
+    element.onclick=()=>choose(stop)
     $('places').append(element)
     return element
   })
-  function choose(i){
-    selected=i
-    input.value=i>=0?destinations[i].name:''
-    places.forEach((b,n)=>b.setAttribute('aria-pressed',i===n))
+  function choose(stop){
+    picker.select(stop,true)
+    setChoice()
+  }
+  function setChoice(){
+    input.value=picker.target?.name||''
     $('appMessage').hidden=true
     actions.refresh()
   }
@@ -26,14 +28,14 @@ export function createApp(destinations,actions){
     clearTimeout(notice)
     $('appMessage').textContent=text
     $('appMessage').hidden=false
-    notice=setTimeout(()=>$('appMessage').hidden=true,2200)
+    notice=setTimeout(()=>$('appMessage').hidden=true,2500)
   }
   function display(name){
     screen=name
     $('phone').dataset.screen=name
     $('art').hidden=name!=='splash'
     $('details').hidden=name==='splash'
-    $('question').textContent=({pickup:'Your pickup',destination:'Where do you want to go?',dispatch:'On the way'})[name]||''
+    $('question').textContent=({pickup:'Your pickup',destination:'Where to?',dispatch:'On the way'})[name]||''
     shown=null
     $('pick').hidden=name!=='pickup'
     $('choose').hidden=name!=='destination'
@@ -41,65 +43,87 @@ export function createApp(destinations,actions){
     $('appMessage').hidden=true
     actions.refresh()
   }
-  function open(stage,person){
+  function open(stage,pickup){
     clearTimeout(timer)
     if(['pickup','ready'].includes(stage)){display('dispatch');return}
-    screen='';preview=null;previous=-1
-    places.forEach((b,i)=>b.disabled=length(destinations[i].curb,person)<12)
-    choose(-1)
+    lastPickup=pickup
+    picker.reset(pickup,null)
+    input.value=''
+    places.forEach((b,i)=>b.disabled=length(destinations[i].curb,pickup.curb)<=8)
     display('splash')
     timer=setTimeout(()=>display('pickup'),930)
   }
   function update(stage,{person,face,car,direction,path,at,pickup,to}){
     if(!screen||screen==='splash')return
-    const ready=stage==='ready',dispatch=screen==='dispatch',choosing=screen==='destination'
-    const pass=dispatch?'dispatch'+stage+Math.round(at*12):screen+selected+face.toFixed(2)
+    const ready=stage==='ready',dispatch=screen==='dispatch'
+    const pass=dispatch?'dispatch'+stage+Math.round(at*15):screen+picker.revision+face.toFixed(2)
     if(shown===pass)return
     shown=pass
-    if(choosing&&previous!==selected){
-      previous=selected
-      preview=selected>=0&&!places[selected].disabled?options(pickup,destinations[selected])[0]:null
+    if(screen==='destination'){
+      picker.render(ctx,person,face)
+      places.forEach((b,n)=>b.setAttribute('aria-pressed',picker.target===destinations[n]))
+      $('fare').textContent=!picker.target&&input.value?'Street not found · Tap the map to pin':picker.label+(picker.route?'  ·  $3':'')
+      $('confirm').disabled=!picker.route
+      return
     }
-    const route=dispatch?path:choosing?preview:null
-    const finish=choosing&&preview?destinations[selected].curb:null
     const distance=Math.round(length(person,pickup.curb))
     $('locate').textContent='Bike lane  ·  '+distance+' m away'
     $('pickupCaption').textContent='Meet ZO at the red pin'
-    $('fare').textContent=preview?'Estimated fare   $3   ·   '+Math.ceil(preview.total)+' m':'Choose a destination'
-    actions.map(ctx,{width:300,height:650,frame:choosing?[36,267,228,152]:[35,148,230,265],
-      route,at:dispatch?at:0,person,face,pickup:pickup.curb,finish,vehicle:dispatch?car:null,direction,zoom:choosing&&preview?4:10})
+    actions.map(ctx,{width:300,height:650,frame:[39,181,222,215],
+      route:dispatch?path:null,at:dispatch?at:0,person,face,pickup:pickup.curb,
+      vehicle:dispatch?car:null,origin:dispatch?path.bay.p:null,direction,zoom:10})
     if(!dispatch)return
     const progress=ready?1:at/path.total
-    $('question').textContent=ready?'ZO is here':'Picking you up'
-    $('dispatchTo').textContent='To '+to.name
+    $('question').textContent=ready?'ZO is here':at<1?'Leaving the station':'Picking you up'
+    $('dispatchTo').textContent=to?'To '+to.name:'Choose a stop on board'
     $('arrival').firstElementChild.style.width=100*progress+'%'
     $('eta').textContent=ready?'Ready to board':Math.ceil(path.total-at)+' m to pickup'
     $('getOn').hidden=!ready
     $('cancel').hidden=ready
     $('arrival').hidden=ready
   }
-  function submit(){
-    const i=actions.match(input.value)
-    if(i<0||places[i].disabled){
-      hint(places[i]?.disabled?'You’re already here. Choose another stop.':'Choose Home, Company or Shopping.')
-      input.focus()
+  function submit(later=false){
+    if(!later&&!picker.route){
+      hint(picker.target?'Choose a stop farther away.':'Try a map street such as 50 Elm St, or tap the map.')
       return
     }
-    choose(i)
     input.blur()
-    actions.request(destinations[i])
+    if(!actions.request(later?null:picker.target)){hint('All vehicles are in use. Please try again shortly.');return}
     display('dispatch')
   }
+  const coords=e=>{
+    const box=$('tracker').getBoundingClientRect()
+    return [(e.clientX-box.left)*300/box.width,(e.clientY-box.top)*650/box.height]
+  }
+  pad.onpointerdown=e=>{
+    if(!e.isPrimary)return
+    input.blur();pad.setPointerCapture(e.pointerId)
+    picker.begin(...coords(e))
+  }
+  pad.onpointermove=e=>{
+    if(!pad.hasPointerCapture(e.pointerId))return
+    picker.move(...coords(e));actions.refresh()
+  }
+  pad.onpointerup=e=>{
+    if(!pad.hasPointerCapture(e.pointerId))return
+    picker.end(...coords(e));setChoice()
+  }
+  pad.onpointercancel=()=>{picker.end(0,0,true);actions.refresh()}
+  const zoom=factor=>{picker.zoom(factor);actions.refresh()}
+  $('zoomIn').onclick=()=>zoom(1.5)
+  $('zoomOut').onclick=()=>zoom(1/1.5)
+  pad.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.85:1.18)}
   $('art').onclick=()=>{if(screen==='splash'){clearTimeout(timer);display('pickup')}}
   $('locate').onclick=()=>hint('Your nearest pickup point is marked in red.')
   $('confirmPickup').onclick=()=>display('destination')
-  $('confirm').onclick=submit
+  $('confirm').onclick=()=>submit()
+  $('onBoard').onclick=()=>submit(true)
   $('cancel').onclick=actions.cancel
   $('getOn').onclick=actions.board
   $('putAway').onclick=actions.close
   input.oninput=()=>{
-    selected=actions.match(input.value)
-    places.forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+    picker.select(lookUp(input.value),true)
+    if(!input.value)picker.reset(lastPickup,null)
     $('appMessage').hidden=true
     actions.refresh()
   }

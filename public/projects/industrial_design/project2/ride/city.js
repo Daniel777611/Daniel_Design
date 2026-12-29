@@ -174,8 +174,8 @@ export function buildCity(scene,data){
     scene.add(mesh)
   }
   const states=[0xff2529,0xffb213,0x09fa92,0x182331].map(c=>new T.Color(c))
-  function update(time,night,charging=-1){
-    lights.update(night);setCharging(charging)
+  function update(time,night){
+    lights.update(night);setCharging()
     lamps.forEach(({id,vertical,k},i)=>{
       const t=phase(id,vertical,time)
       signal.setColorAt(i,states[k===(t<4.3?2:t<5?1:0)?k:3])
