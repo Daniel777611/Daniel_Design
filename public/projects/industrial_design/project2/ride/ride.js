@@ -6,9 +6,10 @@ import {commuters} from './district.js'
 import {models} from './models.js'
 import {cartography} from './cartography.js'
 import {createApp} from './phone.js'
+import {finish} from './finish.js'
 import {illuminate} from './illumination.js'
 import {createDisplay} from './map.js'
-import {mix,lerp,length,clamp,heading,closest,phase,options,lookUp,destinations} from './streets.js'
+import {stations,mix,lerp,length,clamp,heading,closest,phase,options,lookUp,destinations} from './streets.js'
 
 const $=id=>document.getElementById(id)
 const exit=()=>{
@@ -29,9 +30,11 @@ async function start(){
   const [cityData,assets]=await Promise.all([unpack('./district.dat'),unpack('./zo.bin.gz')])
   const city=buildCity(scene,cityData),lights=lighting(scene,renderer)
   const {rider,zo,pose,wheel,contact,meshes}=models(scene,assets)
-  const pedestrians=commuters(scene,meshes,city),moveTraffic=traffic(scene,city.lights)
+  const {space}=city,walker={}
+  let vehicle
+  const pedestrians=commuters(scene,meshes,city),moveTraffic=traffic(scene,city.lights,space)
   const vehicleLights=illuminate(zo,meshes)
-  const fleet=createFleet(scene,zo,wheel)
+  const fleet=createFleet(scene,zo,wheel,space)
   const smooth=(a,b,dt,k)=>mix(a,b,1-Math.exp(-k*dt))
   const turn=(a,b,dt,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-k*dt))
   const stride=(p,yaw,s)=>[p[0]-s*Math.sin(yaw),p[1]-s*Math.cos(yaw)]
@@ -206,7 +209,7 @@ async function start(){
       ready:'Your ZO is here',mount:'Boarding ZO',
       face:'Face ID  ·  Simulation',
       paths:focused?'Path '+(selected+1)+'  ·  Choose a path, then press Start':'View the display to choose a path',
-      ride:paused?'Ride paused':wait?'Waiting at the light':
+      ride:paused?'Ride paused':wait?'Waiting for a clear path':
         first()&&!focused&&elapsed<5?'Drag down to see the controls':
         to?.name+'   ·   '+Math.round(100*at/(path?.total||1))+'%',
       finish:focused?'Arrived at '+to?.name:'View the display to check out',
@@ -311,9 +314,9 @@ async function start(){
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
   function stepAlong(target){
     const x=[target[0],person[1]]
-    if(city.walkable(x))person=x
+    if(city.walkable(x)&&space.open(x,walker))person=x
     const z=[person[0],target[1]]
-    if(city.walkable(z))person=z
+    if(city.walkable(z)&&space.open(z,walker))person=z
   }
   function explore(dt){
     const x=walkX+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')
@@ -333,8 +336,9 @@ async function start(){
   }
   function drive(dt){
     const ride=stage==='ride'
-    let room=Math.min(path.total-at,clearance),limit=ride?7.6:5.6
-    wait=false
+    const gapToWalker=space.footRoom(vehicle,path,at)
+    let room=Math.min(path.total-at,clearance,gapToWalker),limit=ride?7.6:5.6
+    wait=gapToWalker<.7
     if(!ride){
       if(elapsed<.9)return
       if(at<path.bay.out.total)limit=2.45
@@ -352,16 +356,23 @@ async function start(){
     }
     const goal=Math.min(limit,Math.sqrt(9*room))
     speed=clamp(goal,Math.max(0,speed-dt*6),speed+dt*4.4)
-    const delta=Math.min(room,speed*dt)
+    const wanted=Math.min(room,speed*dt)
+    const delta=space.travel(vehicle,path,at,wanted)
+    if(delta<wanted){speed=delta/dt;wait=true}
     at+=delta
     car=path.sample(at)
     if(!ride)zo.position.y=path.heightAt(at)
-    direction=turn(direction,path.angle(at),dt,10)
+    // A short wheelbase for steering, a longer sight line for the chase rig.
+    // Average across the turn instead of aiming at one polyline edge.
+    const bearing=heading(path.sample(at-1.05),path.sample(at+1.65))
+    direction=turn(direction,bearing,dt,11)
+    vehicle.place(car,direction)
     wheel.rotation.x-=delta/.18
     if(ride){
       face=direction;person=car
       if(!drag)orbit=smooth(orbit,0,dt,1.4)
-      yaw=turn(yaw,heading(path.sample(Math.max(0,at-1)),path.sample(Math.min(path.total,at+4)))+orbit+(view==='front'?Math.PI:0),dt,4.2)
+      const aim=heading(path.sample(at-2.4),path.sample(at+5.4))
+      yaw=turn(yaw,aim+orbit+(view==='front'?Math.PI:0),dt,4.2)
     }
     if(path.total-at<.015){
       car=path.sample(path.total)
@@ -502,10 +513,24 @@ async function start(){
     offset=smooth(offset,targetOffset,dt,9)
     if(Math.abs(offset)>.001)camera.setViewOffset(innerWidth,innerHeight,innerWidth*offset*.5,0,innerWidth,innerHeight)
   }
+  // Simulate everyone but upload only visible instances. Oversize the
+  // bounds for cast shadows, bicycle wheels and the full headlight pool.
+  const frustum=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Sphere()
+  function visible(p,radius){
+    bounds.center.set(p[0],1,p[1]);bounds.radius=radius
+    return frustum.intersectsSphere(bounds)
+  }
   function update(dt){
     time+=dt;elapsed+=dt
     const active=zo.visible&&!dock?{pos:car,angle:direction,path:stage==='ride'||stage==='pickup'?path:null,d:at}:null
-    clearance=moveTraffic(time,person,[active,...fleet.traffic()],night,dt)
+    space.begin()
+    const other=fleet.traffic(),foot=flags.includes(stage)||stage==='pickup'||stage==='ready'
+    if(foot)space.body(walker,'pedestrian',person)
+    if(active)vehicle=space.body(zo,'zo',car,direction)
+    for(const unit of other)unit.body=space.body(unit,'zo',unit.pos,unit.angle)
+    for(const b of stations)if(b.occupied)space.body(b,'zo',b.p,b.angle)
+    pedestrians(time,person,dt)
+    clearance=moveTraffic(time,person,[active,...other],night,dt)
     walk*=Math.exp(-dt*8)
     if(flags.includes(stage))explore(dt)
     else if((stage==='ride'&&!paused)||stage==='pickup')drive(dt)
@@ -525,33 +550,59 @@ async function start(){
     zo.rotation.y=direction
     contact.visible=board<.1
     pose(time,step,walk,app&&!riding(),board)
-    pedestrians(time,person)
     city.update(time,night)
     cameraFollow(dt)
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    pedestrians.draw(visible)
+    moveTraffic.draw(person,night,visible)
     lights(...person,night)
     vehicleLights(night,paused||wait||stage==='ready'||stage==='finish')
-    display.draw(stage,selected,stage==='ride'?at/path.total:0,paused,query,elapsed,{trips,car,direction,to,at,time,wait})
+    display.draw(stage,selected,stage==='ride'?at/path.total:0,paused,query,elapsed,{trips,car,direction,to,at,time,wait,eye:first()})
     if(time-lastUI>.12){updateUI();lastUI=time}
     renderer.render(scene,camera)
   }
-  const env=new T.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
+  const env=new T.WebGLCubeRenderTarget(256,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const probe=new T.CubeCamera(.1,400,env)
   zo.visible=rider.visible=false
   lights(...person,night)
   probe.position.set(-17,1.8,4)
-  pedestrians(0,person);city.update(0,night)
+  pedestrians(0,person);pedestrians.draw();city.update(0,night)
   probe.update(renderer,scene)
-  zo.traverse(m=>{if(m.material?.isMeshStandardMaterial){m.material.envMap=env.texture;m.material.envMapIntensity=.96}})
+  const finished=new Set()
+  zo.traverse(m=>{
+    const mat=m.material
+    if(!mat?.isMeshStandardMaterial||finished.has(mat))return
+    finished.add(mat)
+    mat.envMap=env.texture;mat.envMapIntensity=1.36
+    finish(mat,city.lights,mat.metalness>.2?1.1:.1)
+  })
+  moveTraffic.reflect(env.texture)
+  rider.traverse(m=>{
+    const mat=m.material
+    if(!mat?.isMeshStandardMaterial||finished.has(mat))return
+    finished.add(mat);finish(mat,city.lights,.09)
+  })
   rider.visible=true
   rider.position.y=city.height(person)
   switchStage('walk')
   update(.016)
   $('loading').hidden=true
   document.querySelector('main').hidden=false
-  let last=performance.now()
+  // Spread an occasional long frame over the next few samples. The weights
+  // sum to one, so steady cadence runs at real speed. Do not
+  // catch up hidden-tab time or apply smoothing to manual camera input.
+  let last=0,stepTime=1/60
+  document.addEventListener('visibilitychange',()=>{last=0;stepTime=1/60})
   renderer.setAnimationLoop(now=>{
-    if(!document.hidden)update(clamp((now-last)*.001,.001,.1))
+    const raw=last?(now-last)*.001:1/60
     last=now
+    if(document.hidden){last=0;return}
+    const dt=clamp(raw,.001,.1)
+    if(stage==='ride'&&!paused&&!drag){
+      stepTime=mix(stepTime,dt,.38)
+    }else stepTime=dt
+    update(stepTime)
   })
 }
 start().catch(e=>{

@@ -2,7 +2,7 @@ import {stations,servicePath,phase,clamp} from './streets.js'
 
 // Models are parked before the first call. The assigned unit uses the full
 // lighting and interactive display. The other units share its mesh resources.
-export function createFleet(scene,zo,wheel){
+export function createFleet(scene,zo,wheel,space){
   let current=null
   const units=stations.filter(b=>b.occupied).map(bay=>{
     const copy=zo.clone(),rolling=copy.children[zo.children.indexOf(wheel)]
@@ -52,20 +52,25 @@ export function createFleet(scene,zo,wheel){
   function update(time,dt){
     for(const unit of units){
       const j=unit.job
-      if(!j)continue
+      // On dismount the return job can be created after this tick's bodies
+      // were registered. Start driving on the next collision pass.
+      if(!j?.body)continue
       const {path,d}=j,remaining=path.total-d
       const inbound=path===j.home
-      let room=Math.min(remaining,j.room),limit=inbound&&remaining<12?3.15:5.6
+      let room=Math.min(remaining,j.room,space.footRoom(j.body,path,d)),limit=inbound&&remaining<12?3.15:5.6
       for(const s of path.stops){
         if(s.bend&&d>s.at-5&&d<s.end)limit=Math.min(limit,3.6)
         if(d<=s.at&&phase(s.id,s.vertical,time)>=4.3)room=Math.min(room,s.at-d)
       }
       j.v=clamp(Math.min(limit,Math.sqrt(6*room)),Math.max(0,j.v-dt*5),j.v+dt*2.55)
-      const dist=Math.min(room,j.v*dt)
+      const wanted=Math.min(room,j.v*dt)
+      const dist=space.travel(j.body,path,d,wanted)
+      if(dist<wanted)j.v=dist/dt
       j.d+=dist
       j.pos=path.sample(j.d)
       const dir=path.angle(j.d)-j.angle
       j.angle+=Math.atan2(Math.sin(dir),Math.cos(dir))*(1-Math.exp(-dt*12))
+      j.body.place(j.pos,j.angle)
       const obj=unit===current?zo:unit.copy
       const rolling=unit===current?wheel:unit.rolling
       obj.position.set(j.pos[0],path.heightAt(j.d),j.pos[1]);obj.rotation.y=j.angle

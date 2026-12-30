@@ -7,7 +7,7 @@ export function models(scene,buffer){
   rider.add(mounted)
   const coat=paint(0x647184,.65),pants=paint(0x3a4049,.71),skin=paint(0xf6f3e9,.55)
   const shoes=paint(0x20232a,.36),bag=paint(0x915a3a,.54),screen=paint(0x121823,.15,.33)
-  const shell=paint(0x515862,.29,.35),alloy=paint(0xa3aab5,.32,.65),rubber=paint(0x11131a,.75)
+  const shell=new T.MeshPhysicalMaterial({color:0x646973,roughness:.26,metalness:.63,clearcoat:.82,clearcoatRoughness:.14,side:T.DoubleSide}),alloy=paint(0xbac2cd,.23,.71),rubber=paint(0x11131a,.75)
   const red=new T.MeshBasicMaterial({color:0xff2029,toneMapped:false})
   const ice=new T.MeshBasicMaterial({color:0xeeffff,toneMapped:false})
   function paint(color,roughness,metalness=.04){return new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide})}

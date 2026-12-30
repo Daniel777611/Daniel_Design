@@ -82,7 +82,7 @@ export function markings(){
   g.moveTo(205,92);g.lineTo(168,16);g.lineTo(196,16)
   g.moveTo(91,39);g.lineTo(86,24);g.moveTo(72,23);g.lineTo(104,23);g.stroke()
   const mat=(color)=>new T.MeshStandardMaterial({color,roughness:.85})
-  return {post:mat(0xd8d8ce),concrete:mat(0x969891),yellow:mat(0xd6b56c),cycle:mat(0x496866),
+  return {post:mat(0xd8d8ce),concrete:mat(0x969891),yellow:mat(0xd6b56c),cycle:mat(0x466565),
     rod:new T.CylinderGeometry(1,1,1,8),flat:new T.PlaneGeometry().rotateX(-Math.PI/2),
     bike:new T.MeshStandardMaterial({map:new T.CanvasTexture(art),alphaTest:.4,side:T.DoubleSide})}
 }

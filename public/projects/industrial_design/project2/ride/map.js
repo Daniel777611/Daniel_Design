@@ -24,7 +24,7 @@ export function createDisplay(zo,controls,map){
   key.position.set(0,1.246,-.4)
   zo.add(key)
   const original={},ray=new T.Raycaster()
-  let cache='',loading=false
+  let cache='',loading=false,lastMap=-Infinity,lastMode
   function preload(){
     if(loading)return
     loading=true
@@ -136,9 +136,15 @@ export function createDisplay(zo,controls,map){
     const art=original[stage],navigation=['paths','ride','finish','thanks'].includes(stage)
     screen.visible=navigation||!!art||stage==='choose'||stage==='keyboard'
     if(!screen.visible)return
+    // Redrawing a 1640 x 758 texture every few cm can stall the GPU. The
+    // external views show a tiny instrument. Update its telemetry at 12 Hz,
+    // keeping the full texture and immediate state changes and driver view.
+    const mode=stage==='ride'&&!info.eye?(paused?'paused':info.wait?'waiting':'moving'):null
+    if(mode&&mode===lastMode&&info.time-lastMap<1/12)return
+    lastMode=mode
     const stamp=[stage,selected,stage==='face'?Math.round(elapsed*12):stage==='ride'?Math.floor(info.at*12):0,paused,info.wait,query,info.to?.name,picker.revision].join('/')
     if(cache===stamp)return
-    cache=stamp
+    cache=stamp;lastMap=info.time
     if(stage==='choose')destinationScreen(info.car,info.direction,!!info.to)
     else if(navigation)routes(stage,selected,progress,paused,info)
     else if(art)c.drawImage(art,0,0,820,379)

@@ -73,11 +73,11 @@ export function options(from,to,count=3){
 }
 export function lanePath(raw,offset=CYCLE){
   const lines=raw.slice(0,-1).map((p,i)=>roadLine(p,raw[i+1]))
-  const pts=[lines[0].point(0,offset)],stops=[],dist=[0]
-  function push(p){
+  const pts=[lines[0].point(0,offset)],stops=[],dist=[0],tangents=[]
+  function push(p,tangent){
     const step=length(p,pts.at(-1))
     if(step<.00001)return
-    dist.push(dist.at(-1)+step);pts.push(p)
+    dist.push(dist.at(-1)+step);pts.push(p);tangents[pts.length-1]=tangent
   }
   for(let i=0;i<lines.length-1;i++){
     const r=lines[i],s=lines[i+1],id=junctions.indexOf(raw[i+1])
@@ -85,18 +85,19 @@ export function lanePath(raw,offset=CYCLE){
     const bend=Math.abs(cross)>.36
     const start=r.point(r.size-12.9,offset),end=s.point(12.9,offset)
     const mid=r.point(r.size-offset*cross/(1+dot),offset)
-    push(start)
+    push(start,[r.x,r.z])
     if(id>=0)stops.push({at:Math.max(0,dist.at(-1)-1.75),id,vertical:Math.abs(r.z)>.65,bend,right:cross>.36})
     for(let j=1;j<=20;j++){
       const t=j/20
-      push(lerp(lerp(start,mid,t),lerp(mid,end,t),t))
+      const x=mix(r.x,s.x,t),z=mix(r.z,s.z,t),mag=Math.hypot(x,z)
+      push(lerp(lerp(start,mid,t),lerp(mid,end,t),t),[x/mag,z/mag])
     }
     if(id>=0)stops.at(-1).end=dist.at(-1)
   }
   push(lines.at(-1).point(lines.at(-1).size,offset))
-  return trace(pts,dist,stops)
+  return trace(pts,dist,stops,tangents)
 }
-function trace(pts,dist,stops=[]){
+function trace(pts,dist,stops=[],tangents=[]){
   const total=dist.at(-1)
   function sample(d){
     if(d<=0)return pts[0]
@@ -107,9 +108,18 @@ function trace(pts,dist,stops=[]){
       if(dist[m]<d)lo=m
       else hi=m
     }
-    return lerp(pts[lo],pts[hi],(d-dist[lo])/(dist[hi]-dist[lo]))
+    const span=dist[hi]-dist[lo],u=(d-dist[lo])/span
+    const a=tangents[lo],b=tangents[hi]
+    if(!a||!b||a[0]===b[0]&&a[1]===b[1])return lerp(pts[lo],pts[hi],u)
+    // Cubic Hermite in metres. Both neighbouring intervals share a unit
+    // tangent so neither position nor steering speed steps at a map vertex.
+    const p=lerp(pts[lo],pts[hi],u*u*(3-2*u))
+    const k=u*(1-u)*span
+    p[0]+=k*((1-u)*a[0]-u*b[0])
+    p[1]+=k*((1-u)*a[1]-u*b[1])
+    return p
   }
-  return {sample,pts,dist,stops,total,angle:d=>heading(sample(d-.38),sample(d+.38))}
+  return {sample,pts,dist,tangents,stops,total,angle:d=>heading(sample(d-.38),sample(d+.38))}
 }
 
 // These short street names belong to the virtual district, not a geocoder.
@@ -139,17 +149,17 @@ export function lookUp(value){
 }
 
 function join(...pieces){
-  const pts=[],dist=[],stops=[]
+  const pts=[],dist=[],stops=[],tangents=[]
   let offset=0
   for(const path of pieces){
     for(let i=pts.length?1:0;i<path.pts.length;i++){
-      pts.push(path.pts[i])
+      pts.push(path.pts[i]);tangents.push(path.tangents[i])
       dist.push(offset+path.dist[i])
     }
     for(const s of path.stops)stops.push({at:s.at+offset,end:s.end+offset,id:s.id,vertical:s.vertical,right:s.right,bend:s.bend})
     offset+=path.total
   }
-  return trace(pts,dist,stops)
+  return trace(pts,dist,stops,tangents)
 }
 
 // Position each physical stand on a surveyed, clear sidewalk segment. The
@@ -157,7 +167,7 @@ function join(...pieces){
 export const stations=[
   [3,1,90],[19,-1,89],[7,1,99],[4,1,78,true],[4,1,63,true],
   [3,1,35,true],[19,-1,40,true],[7,1,34,true],[1,-1,74,true],
-  [12,1,34,true],[22,-1,60,true],[0,1,100],[8,-1,94],[10,1,44],[21,1,48],[5,1,53],[16,-1,36]
+  [12,1,34,true],[22,-1,60,true],[0,1,100],[8,-1,94],[10,1,44],[21,1,48],[5,1,53],[16,-1,34]
 ].map(([edge,side,span,occupied=false],index)=>{
   const [a,b]=roads[edge].map(i=>junctions[i])
   const r=side>0?roadLine(a,b):roadLine(b,a)
@@ -182,8 +192,9 @@ export function servicePath(bay,stop,outbound){
   const trip=outbound?join(bay.out,link):join(link,bay.into)
   trip.bay=bay
   trip.heightAt=d=>{
-    const t=clamp((outbound?d:trip.total-d)/bay.out.total,0,1)
-    return .19*(1-smoothStep(.22,.55,t))
+    const pos=trip.sample(d)
+    const along=Math.abs((pos[0]-bay.p[0])*bay.r.x+(pos[1]-bay.p[1])*bay.r.z)
+    return .16*(1-smoothStep(1.2,2.7,along))+.03*(1-smoothStep(.95,1.45,along))
   }
   return trip
 }

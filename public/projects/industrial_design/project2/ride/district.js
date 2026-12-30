@@ -4,10 +4,12 @@ import {roads,junctions,length,heading,lerp} from './streets.js'
 // Background commuters use the 748 pedestrian meshes. Instance only people close
 // to the camera, including their separate arm and leg joints.
 export function commuters(scene,meshes,city){
-  const coat=new T.MeshStandardMaterial({color:0xc6c9cc})
-  const commuter=new T.MeshStandardMaterial({color:0xfaf9f2})
+  const coat=new T.MeshStandardMaterial({color:0xffffff,roughness:.68})
+  const commuter=new T.MeshStandardMaterial({color:0x323948,roughness:.68})
+  const exposed=new T.MeshStandardMaterial({color:0xffdfbe,roughness:.73})
+  const tones=[0x433c36,0xd8aa84,0x446075,0xb16343,0x2b3538,0x677b79].map(t=>new T.Color(t))
   const parts=[101,105,106,107,108,109,110,111,112,113,114,115,116,117,118].map(id=>{
-    const inst=new T.InstancedMesh(meshes[id].geometry,[108,109,110,106,107].includes(id)?coat:commuter,7)
+    const inst=new T.InstancedMesh(meshes[id].geometry,[108,109,110,106,107].includes(id)?coat:[105,111,118].includes(id)?exposed:commuter,12)
     inst.frustumCulled=false;inst.castShadow=inst.receiveShadow=true
     scene.add(inst)
     return [id,inst]
@@ -34,22 +36,34 @@ export function commuters(scene,meshes,city){
   })
   const base=new T.Matrix4(),local=new T.Matrix4(),m=new T.Matrix4()
   const offset=new T.Matrix4()
-  return (time,player)=>{
-    const near=[]
+  const near=[]
+  function move(time,player,dt=0){
+    near.length=0
     for(const w of walks){
-      const distance=time*1.16+w.offset*12,l=length(w.a,w.b)
+      w.distance??=w.offset*12
+      const distance=w.distance+dt*1.16,l=length(w.a,w.b)
       const t=distance/l,dir=Math.floor(t)%2===0
-      const pos=lerp(w.a,w.b,dir?t-Math.floor(t):1-t+Math.floor(t))
+      let pos=lerp(w.a,w.b,dir?t-Math.floor(t):1-t+Math.floor(t))
+      if(w.pos&&!city.space.open(pos,w))pos=w.pos
+      else {w.pos=pos;w.distance=distance}
+      city.space.body(w,'pedestrian',pos)
       const range=length(player,pos)
       if(range<74)near.push({pos,range,angle:heading(w.a,w.b)+(dir?0:Math.PI),swing:Math.sin(distance*4.85),scale:w.scale})
     }
     near.sort((a,b)=>a.range-b.range)
-    const n=Math.min(7,near.length)
+  }
+  move.draw=visible=>{
+    let n=0
+    for(let j=0;j<near.length&&n<12;j++){
+      const p=near[j].pos
+      if(!visible||visible(p,3.5))near[n++]=near[j]
+    }
     for(const [,inst] of parts)inst.count=n
     for(let i=0;i<n;i++){
       const {pos,angle,scale,swing}=near[i]
       base.makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(pos[0],.164,pos[1])
       for(const [id,inst] of parts){
+        if(inst.material===coat)inst.setColorAt(i,tones[Math.floor(scale*350)%tones.length])
         let amp=0,pivot=0
         if([101,112,114].includes(id)){amp=-.34;pivot=.98}
         if([116,113,115].includes(id)){amp=.34;pivot=.98}
@@ -59,6 +73,7 @@ export function commuters(scene,meshes,city){
         inst.setMatrixAt(i,m.multiplyMatrices(base,local))
       }
     }
-    for(const [,inst] of parts)inst.instanceMatrix.needsUpdate=true
+    for(const [,inst] of parts){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true}
   }
+  return move
 }

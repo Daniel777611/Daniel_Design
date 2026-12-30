@@ -1,4 +1,5 @@
 import * as T from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js'
+import {finish} from './finish.js'
 import {junctions,phase,lerp,length,clamp,lanePath} from './streets.js'
 
 function circuit(nodes,offset){
@@ -95,7 +96,7 @@ function poolMap(){
   c.fillStyle=g;c.fillRect(0,0,128,128)
   return new T.CanvasTexture(canvas)
 }
-export function traffic(scene,lamps){
+export function traffic(scene,lamps,space){
   const flows=trafficFlows(),batches=new Map(),root=new T.Matrix4(),local=new T.Matrix4(),result=new T.Matrix4()
   // Only the nearest headlamps need full 3D spill on passing people and
   // street furniture. All other vehicles retain their beams on the road.
@@ -134,28 +135,18 @@ export function traffic(scene,lamps){
   const color=new T.Color(),v=new T.Vector3(),u=new T.Vector3(),q=new T.Quaternion(),up=new T.Vector3(0,1,0)
   const scale=new T.Vector3(),radial=poolMap()
   const mats={
-    paint:new T.MeshStandardMaterial({side:T.DoubleSide,metalness:.32,roughness:.27}),
+    paint:new T.MeshPhysicalMaterial({side:T.DoubleSide,metalness:.42,roughness:.235,clearcoat:.91,clearcoatRoughness:.115}),
     trim:new T.MeshStandardMaterial({roughness:.53}),
-    windows:new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.18,metalness:.39}),
+    windows:new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.115,metalness:.78}),
     light:new T.MeshBasicMaterial({toneMapped:false}),
     glow:new T.MeshBasicMaterial({map:radial,transparent:true,opacity:.64,toneMapped:false,depthWrite:false,blending:T.AdditiveBlending}),
     shadow:new T.MeshBasicMaterial({map:radial,transparent:true,opacity:.82,depthWrite:false})
   }
-  // The same pool of warm light used by the road passes over each car and rider.
-  for(const material of [mats.paint,mats.trim,mats.windows]){
-    material.onBeforeCompile=shader=>{
-      shader.uniforms.streetField={value:lamps.field}
-      shader.uniforms.dusk=lamps.night
-      shader.vertexShader='varying vec2 streetUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-        #include <project_vertex>
-        streetUV=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz/384.+.5;`)
-      shader.fragmentShader='varying vec2 streetUV; uniform sampler2D streetField; uniform float dusk;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.69,.47,.29)*dusk*texture2D(streetField,streetUV).r;`)
-    }
-  }
+  finish(mats.paint,lamps,1)
+  finish(mats.windows,lamps,1.35)
+  finish(mats.trim,lamps,.17)
   mats.glow.side=T.DoubleSide
-  const colors=[0xdde2ea,0x929ca5,0xe1dfd6,0x425162,0x963e39,0x677886,0xebece6,0x36404a,0xc6beb7,0xe5b353]
+  const colors=[0xffa207,0x384552,0xe2e1dc,0x15394b,0xa1221d,0x667886,0xffac0e,0x222532,0xbfc6d2,0xfee8c3]
   function put(geo,mat,tint,x=0,y=0,z=0,w=1,h=1,d=1,rot=null){
     const id=geo.id+'_'+mat
     let m=batches.get(id)
@@ -179,15 +170,45 @@ export function traffic(scene,lamps){
     q.setFromUnitVectors(up,u.normalize())
     put(tube,'trim',tint,v.x,v.y,v.z,r,d,r,q)
   }
+  const placard=new T.PlaneGeometry(),reverse=new T.Quaternion().setFromAxisAngle(up,Math.PI)
+  const sign=document.createElement('canvas')
+  sign.width=192;sign.height=50
+  const label=sign.getContext('2d')
+  label.fillStyle='#ffdc86';label.fillRect(0,0,192,50)
+  label.fillStyle='#1e2023';label.font='bold 42px Arial';label.textAlign='center';label.fillText('T A X I',96,41)
+  const signMap=new T.CanvasTexture(sign)
+  signMap.colorSpace=T.SRGBColorSpace
+  mats.taxi=new T.MeshBasicMaterial({map:signMap,toneMapped:false})
   const black=0x171b22,metal=0x9fa8ad,white=0xe8f7ff
   function automobile(f,night){
     const paint=colors[f.tint%colors.length]
-    put(body,'paint',paint);put(glass,'windows',0x293746);put(roof,'paint',paint)
+    put(body,'paint',paint);put(glass,'windows',0x5c7687);put(roof,'paint',paint)
+    const taxi=f.tint%10===0||f.tint%10===6
+    if(taxi){
+      put(box,'trim',black,0,1.428,.16,.62,.058,.24)
+      put(box,'light',0xffd488,0,1.526,.16,.523,.145,.175)
+      for(const sign of [-1,1])put(placard,'taxi',0xffffff,0,1.526,sign*.091+.16,.516,.137,1,sign<0?reverse:null)
+    }
+    put(box,'trim',metal,0,.758,-2.109,1.45,.02,.035)
+    put(box,'trim',metal,0,.34,2.2,1.36,.025,.04)
+    put(box,'trim',black,0,.196,2.039,1.55,.08,.14)
+    put(box,'trim',black,0,.236,-2.168,1.48,.063,.17)
+    put(box,'trim',0x262935,0,.617,-2.239,.696,.147,.04)
+    put(box,'trim',metal,0,.65,-2.262,.675,.016,.013)
+    put(box,'trim',metal,0,.698,2.22,.92,.012,.02)
     put(box,'trim',black,0,.31,-2.226,1.22,.22,.038)
     put(box,'trim',black,0,.65,2.19,1.26,.175,.055)
     for(const s of [-1,1]){
       put(box,'trim',0xd0d0c9,0,.465,s*2.24,.45,.125,.03)
-      put(box,'trim',black,s*.729,1.109,.12,.042,.5,.089)
+      link([s*.807,.88,-1.18],[s*.704,1.334,-.46],.041,paint)
+      link([s*.704,1.35,.76],[s*.805,.932,1.72],.052,paint)
+      link([s*.7,1.354,-.46],[s*.7,1.362,.76],.024,metal)
+      link([s*.798,.897,.095],[s*.703,1.368,.095],.046,black)
+      put(box,'trim',metal,s*.819,.893,.202,.032,.021,2.58)
+      put(box,'trim',black,s*.935,.223,.02,.021,.088,2.67)
+      put(box,'trim',metal,s*.947,.278,.02,.008,.014,2.52)
+      put(box,'trim',0x333439,s*.941,.546,.145,.006,.531,.005)
+      put(box,'trim',metal,s*.83,.926,-.8,.31,.028,.047)
       put(ball,'paint',paint,s*.97,.961,-.8,.14,.067,.087)
       put(box,'trim',metal,s*.923,.809,.06,.032,.035,.17)
       put(box,'trim',metal,s*.923,.833,1.02,.032,.035,.17)
@@ -196,8 +217,18 @@ export function traffic(scene,lamps){
         put(tyre,'trim',metal,s*.946,.335,z,.028,.228,.228)
         put(tyre,'trim',0x424955,s*.962,.335,z,.011,.158,.158)
         put(tyre,'trim',metal,s*.972,.335,z,.013,.067,.067)
+        for(let k=0;k<5;k++){
+          const a=k*Math.PI*.4-f.cycle
+          const dx=s*.976
+          link([dx,.335,z],[dx,.335+Math.cos(a)*.20,z+Math.sin(a)*.20],.017,metal)
+        }
       }
-      put(box,'light',white,s*.602,.59,-2.237,.398,.083,.055)
+      put(box,'trim',black,s*.586,.60,-2.194,.421,.13,.074)
+      put(box,'light',white,s*.578,.63,-2.24,.381,.042,.055)
+      put(box,'light',white,s*.736,.597,-2.239,.035,.096,.041)
+      put(box,'light',0xffad36,s*.845,.608,-2.14,.033,.04,.092)
+      put(box,'light',0xff2919,s*.781,.648,2.18,.064,.145,.115)
+      put(box,'light',0xff542e,s*.657,.594,2.191,.311,.027,.075)
       put(box,'light',f.braking?0xff5453:0xff1725,s*.596,.721,2.178,.444,.077,.12)
       put(box,'light',0xff3022,s*.831,.703,2.075,.041,.12,.22)
       if(night){
@@ -256,8 +287,9 @@ export function traffic(scene,lamps){
     if(along<.04||across>r)return Infinity
     return along
   }
-  return (time,person,zo,night,dt)=>{
+  function advance(time,person,zo,night,dt){
     const shuttles=zo.filter(Boolean)
+    for(const f of flows)f.body=space.body(f,f.bike?'bike':'car',f.pos,f.angle)
     gates.begin(flows)
     // Give an approaching ZO priority over new, conflicting turns.
     for(const rider of shuttles){
@@ -292,20 +324,25 @@ export function traffic(scene,lamps){
       const goal=Math.min(f.cruise,Math.sqrt(Math.max(0,room)*6.5))
       f.braking=f.speed>goal+.4||goal<.6
       f.speed=clamp(goal,Math.max(0,f.speed-dt*6),f.speed+dt*2.65)
-      const travel=Math.min(f.speed*dt,Math.max(0,room))
+      const wanted=Math.min(f.speed*dt,Math.max(0,room))
+      const travel=space.travel(f.body,f.path,f.d,wanted)
+      if(travel<wanted)f.speed=travel/dt
       const prev=f.d
       f.d=(f.d+travel)%f.path.total
       const reach=f.bike?.28:1.86
       if(f.path.stops.some(s=>prev+reach<=s.at+.02&&f.d+reach>s.at+.02))gates.occupy(f)
-      f.cycle+=travel*1.45
-      f.pos=f.path.sample(f.d);f.angle=f.path.angle(f.d)
+      f.cycle+=travel*(f.bike?1.45:2.98)
+      f.pos=f.path.sample(f.d);f.angle=f.path.angle(f.d);f.body.place(f.pos,f.angle)
       for(const z of shuttles)if(Math.cos(f.angle-z.angle)>.45)
         z.room=Math.min(z.room,Math.max(0,clearance(z,f.pos,f.bike?1.18:1.69)-(f.bike?2:3.2)))
     }
     headlamps(person,night)
+    return zo[0]?.room??Infinity
+  }
+  advance.draw=(person,night,visible)=>{
     for(const m of batches.values())m.count=0
     for(const f of flows){
-      if(length(f.pos,person)>(f.bike?65:112))continue
+      if(length(f.pos,person)>(f.bike?65:112)||!visible(f.pos,f.bike?5:11))continue
       root.makeRotationY(f.angle).setPosition(f.pos[0],.01,f.pos[1])
       if(f.bike)cyclist(f,night)
       else automobile(f,night)
@@ -318,6 +355,11 @@ export function traffic(scene,lamps){
         buffer.needsUpdate=true
       }
     }
-    return zo[0]?.room??Infinity
   }
+  advance.reflect=map=>{
+    mats.paint.envMap=mats.windows.envMap=map
+    mats.paint.envMapIntensity=1.58
+    mats.windows.envMapIntensity=1.28
+  }
+  return advance
 }
