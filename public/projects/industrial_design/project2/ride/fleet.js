@@ -2,12 +2,12 @@ import {stations,servicePath,phase,clamp} from './streets.js'
 
 // Models are parked before the first call. The assigned unit uses the full
 // lighting and interactive display. The other units share its mesh resources.
-export function createFleet(scene,zo,wheel,space){
+export function createFleet(scene,zo,wheel,space,ground){
   let current=null
   const units=stations.filter(b=>b.occupied).map(bay=>{
     const copy=zo.clone(),rolling=copy.children[zo.children.indexOf(wheel)]
     for(const child of [...copy.children])if(child.isLight)copy.remove(child)
-    copy.position.set(bay.p[0],.19,bay.p[1])
+    copy.position.set(bay.p[0],ground(bay.p,bay.angle),bay.p[1])
     copy.rotation.y=bay.angle
     scene.add(copy)
     return {copy,rolling,bay,job:null}
@@ -64,16 +64,19 @@ export function createFleet(scene,zo,wheel,space){
       }
       j.v=clamp(Math.min(limit,Math.sqrt(6*room)),Math.max(0,j.v-dt*5),j.v+dt*2.55)
       const wanted=Math.min(room,j.v*dt)
-      const dist=space.travel(j.body,path,d,wanted)
+      const steer=at=>{
+        const dir=path.angle(at)-j.angle
+        return j.angle+Math.atan2(Math.sin(dir),Math.cos(dir))*(1-Math.exp(-dt*12))
+      }
+      const dist=space.travel(j.body,path,d,wanted,steer)
       if(dist<wanted)j.v=dist/dt
       j.d+=dist
       j.pos=path.sample(j.d)
-      const dir=path.angle(j.d)-j.angle
-      j.angle+=Math.atan2(Math.sin(dir),Math.cos(dir))*(1-Math.exp(-dt*12))
+      if(dist>0)j.angle=steer(j.d)
       j.body.place(j.pos,j.angle)
       const obj=unit===current?zo:unit.copy
       const rolling=unit===current?wheel:unit.rolling
-      obj.position.set(j.pos[0],path.heightAt(j.d),j.pos[1]);obj.rotation.y=j.angle
+      obj.position.set(j.pos[0],ground(j.pos,j.angle),j.pos[1]);obj.rotation.y=j.angle
       rolling.rotation.x-=dist/.18
       if(path.total-j.d<.001){
         if(!inbound){j.path=j.home;j.d=0;continue}

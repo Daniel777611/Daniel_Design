@@ -191,14 +191,5 @@ export function servicePath(bay,stop,outbound){
   if(!link)return null
   const trip=outbound?join(bay.out,link):join(link,bay.into)
   trip.bay=bay
-  trip.heightAt=d=>{
-    const pos=trip.sample(d)
-    const along=Math.abs((pos[0]-bay.p[0])*bay.r.x+(pos[1]-bay.p[1])*bay.r.z)
-    return .16*(1-smoothStep(1.2,2.7,along))+.03*(1-smoothStep(.95,1.45,along))
-  }
   return trip
-}
-function smoothStep(lo,hi,t){
-  const u=clamp((t-lo)/(hi-lo),0,1)
-  return u*u*(3-2*u)
 }

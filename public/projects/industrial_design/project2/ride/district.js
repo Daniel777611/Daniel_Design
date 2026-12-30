@@ -61,7 +61,7 @@ export function commuters(scene,meshes,city){
     for(const [,inst] of parts)inst.count=n
     for(let i=0;i<n;i++){
       const {pos,angle,scale,swing}=near[i]
-      base.makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(pos[0],.164,pos[1])
+      base.makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(pos[0],city.height(pos)+.003,pos[1])
       for(const [id,inst] of parts){
         if(inst.material===coat)inst.setColorAt(i,tones[Math.floor(scale*350)%tones.length])
         let amp=0,pivot=0

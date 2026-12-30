@@ -219,5 +219,5 @@ export function createDisplay(zo,controls,map){
     }
     return false
   }
-  return {preload,draw,hit,gesture,picker}
+  return {preload,draw,hit,gesture,picker,screen}
 }

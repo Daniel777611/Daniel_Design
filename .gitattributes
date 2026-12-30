@@ -2,3 +2,4 @@
 public/assets/robotaxi/cabin/city.mp4 -filter -diff -merge -text
 public/projects/industrial_design/waydoo/foil-lift.mp4 -filter -diff -merge -text
 public/reel/*-1.mp4 -filter -diff -merge -text
+public/projects/industrial_design/project2/ride/ue/** -text -diff

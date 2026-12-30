@@ -1,0 +1,16 @@
+[
+  {"url": "Engine/Config/StagedBuild_ZO.ini", "size": 3, "sha1": "57218c316b6921e2cd61027a2387edc31a2d9471", "br": 0},
+  {"url": "Engine/Content/Renderer/TessellationTable.bin", "size": 259568, "sha1": "3a3402ca2d3531ab8352c818ea1181288bd78c72", "br": 118366},
+  {"url": "Engine/GlobalShaderCache-SP_WEBGPU_ES3_1_DEFERRED.bin", "size": 825556, "sha1": "ca453e297a91fb109cea4c9608514431ff38f72d", "br": 117290, "tier": "deferred"},
+  {"url": "ZO/Binaries/Wasm/ZO-Wasm-Shipping.js", "size": 403561, "sha1": "6caeb6d7311890d706b6a9b3742113a62a20a326", "br": 81245},
+  {"url": "ZO/Binaries/Wasm/ZO-Wasm-Shipping.wasm", "size": 162711919, "sha1": "20a30b755ad21db68b848937a4a461d2c673f1b2", "br": 32421058, "code": "81a2cf91241b8451ac0bd34372ee4a86881feec5"},
+  {"url": "ZO/Content/Paks/ZO-Wasm.pak", "size": 9244366, "sha1": "253829fe27236fc590ce4fe1f26299cd59fc4847", "br": 0},
+  {"url": "ZO/Content/Paks/ZO-Wasm.ucas", "size": 20800192, "sha1": "d95abccf2034a0243c53435bdb63fa1b00ea10e5", "br": 0},
+  {"url": "ZO/Content/Paks/ZO-Wasm.utoc", "size": 94977, "sha1": "fb68180e5a46638f9a062a4a1403ea4ba47dcc67", "br": 52899},
+  {"url": "ZO/Content/Paks/global.ucas", "size": 16, "sha1": "e129f27c5103bc5cc44bcdf0a15e160d445066ff", "br": 0},
+  {"url": "ZO/Content/Paks/global.utoc", "size": 206, "sha1": "feefe947075479c18ecefc4229e5e36a5e043313", "br": 0},
+  {"url": "ZO/Content/ShaderArchive-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "size": 5542398, "sha1": "0c9fb201c5aab980f1540a25649de01e5e3ddf23", "br": 3053446, "tier": "deferred"},
+  {"url": "ZO/Content/ShaderArchive-ZO-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.ushaderbytecode", "size": 2020490, "sha1": "23f3e7a0b52996b5a59be862c49f7cff2cec6933", "br": 1124874, "tier": "deferred"},
+  {"url": "ZO/Content/ShaderTypeInfo-Global-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "size": 22652, "sha1": "f7312a7f61fe35894399ed3477bf48c2ad91d7a7", "br": 7637, "tier": "deferred"},
+  {"url": "ZO/Content/ShaderTypeInfo-ZO-SF_WEBGPU_ES3_1_DEFERRED-SP_WEBGPU_ES3_1_DEFERRED.stinfo", "size": 8364, "sha1": "9467f9503fedb7cbc44603d1b35a226d3e48ef1a", "br": 1154, "tier": "deferred"}
+]

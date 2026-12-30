@@ -7,7 +7,24 @@ const nextConfig = {
       source, has,
       headers: [{ key: 'Cache-Control', value: 'public, max-age=' + age }],
     });
+    const isolate = source => ({
+      source,
+      headers: [
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+        { key: 'Cross-Origin-Embedder-Policy', value: 'require-corp' },
+      ],
+    });
     return [
+      {
+        source: '/projects/industrial_design/project2/ride/ue/ZO/Binaries/Wasm/ZO-Wasm-Shipping.wasm',
+        headers: [
+          { key: 'Content-Type', value: 'application/wasm' },
+          { key: 'Content-Encoding', value: 'br' },
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate, no-transform' },
+        ],
+      },
+      isolate('/industrial_design/projects/project2'),
+      isolate('/projects/industrial_design/project2/ride/:path*'),
       cache('/reel/:file*', 2592000),
       cache('/projects/:path*\\.(webp|glb|jpg|png|mp4)', 3600),
       cache('/projects/industrial_design/project4/experience/room-1.bin.gz', 2592000),

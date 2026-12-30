@@ -3,7 +3,7 @@ import {streetLights,streetDetails,markings,chargingBays} from './streetscape.js
 import {roads,junctions,phase,length,stations} from './streets.js'
 
 import {streetSpace} from './solids.js'
-import {paving} from './paving.js'
+import {paving,roadBed} from './paving.js'
 import {districtMesh,canopy,skyline} from './district-mesh.js'
 
 export async function unpack(url){
@@ -28,28 +28,12 @@ function aggregate(){
   return tex
 }
 const streetShader=`
-  vec2 cam=wp.xz-cameraPosition.xz;
-  float h=max(.3,cameraPosition.y-wp.y);
-  float range=length(cam);
-  float grazing=1.-h*inversesqrt(h*h+dot(cam,cam));
+  // The compatibility renderer only modulates albedo. No screen- or
+  // view-dependent light-map lookup on either the cycle lane or the road.
   float grit=texture2D(rock,wp.xz*.21).r-.5;
   float chips=texture2D(rock,wp.xz*.069).r-.5;
-  float wear=texture2D(rock,wp.xz*.0031).r;
-  float wet=smoothstep(.12,.90,wear+.22*grit);
-  float fade=1.-smoothstep(8.,65.,range);
-  vec2 ray=cam/h;
-  vec2 glint=wp.xz+ray*(4.7+chips*1.82+grit*.8);
-  float lamps=texture2D(field,glint/384.+.5).r;
-  float streak=texture2D(field,(glint-ray*1.65)/384.+.5).r;
-  float reflection=(pow(lamps,4.)+.32*pow(streak,3.))*(.32+.74*wet);
-  vec3 amber=vec3(1.,.42,.116);
-  vec3 steel=vec3(.083,.204,.285);
-  float sky=smoothstep(.04,.58,texture2D(setback,(wp.xz+ray*3.2)/384.+.5).r);
-  float fieldHere=texture2D(field,wp.xz/384.+.5).r;
-  diffuseColor.rgb*=1.+fade*(.40*grit+.21*chips-.22*wet);
-  totalEmissiveRadiance+=night*(amber*reflection*.71+
-    (sky*.75+.25)*steel*(.072+.24*wet)*grazing*grazing+
-    vec3(.108,.049,.022)*fieldHere)*max(.12,.8+grit*.72+chips*.32);
+  float wear=texture2D(rock,wp.xz*.0031).r-.5;
+  diffuseColor.rgb*=1.+.48*grit+.25*chips-.16*wear;
 `
 const facadeShader=`
   float u=fn.x>fn.z?wp.z:wp.x;
@@ -108,7 +92,8 @@ const facadeShader=`
 // Keep the colour of a physical white study model. Recesses are shaded in world
 // coordinates so they stay registered when the camera walks around a corner.
 function surface(colour,type,texture,lights){
-  const mat=new T.MeshStandardMaterial({color:colour,roughness:type==='road'?.52:.84,side:T.DoubleSide,flatShading:true})
+  const mat=new T.MeshStandardMaterial({color:colour,roughness:type==='road'?.83:.84,side:T.DoubleSide,flatShading:true})
+  mat.name=type
   mat.customProgramCacheKey=()=>type
   mat.onBeforeCompile=s=>{
     s.uniforms.rock={value:lights.rock}
@@ -161,32 +146,34 @@ export function buildCity(scene,data){
   const ix=([x,z])=>Math.round(768+z*4)*N+Math.round(768+x*4)
   const free=(p,r=0)=>distance[ix(p)]>Math.max(10,24*r)
   const space=streetSpace(free)
-  const {slab,lip}=paving(geometry[2],space)
+  const {slab,lip,floorAt,ground:contactHeight}=paving(geometry[2],space)
+  geometry[1]=roadBed(geometry[1])
   geometry[2]=slab;scene.add(lip)
   const poles=geometry[3].attributes.position,posts=[]
   for(let i=0;i<poles.count;i++){
     if(poles.getY(i)>.42)continue
     const x=poles.getX(i),z=poles.getZ(i)
     if(posts.some(p=>Math.abs(p[0]-x)<.55&&Math.abs(p[1]-z)<.55))continue
-    posts.push([x,z]);space.post(x,z,.17)
+    posts.push([x,z]);space.post(x,z,.2)
   }
   const lights=streetLights(scene,geometry[3])
   lights.rock=aggregate()
   skyline(scene,lights.night)
   const mats=[surface(0xfaf8f3,'blocks',tex,lights),surface(0x4e5962,'road',tex,lights),surface(0xceccc2,'walk',tex,lights),
     new T.MeshStandardMaterial({color:0x737e85,flatShading:true,side:T.DoubleSide,roughness:.52,metalness:.35})]
+  mats[3].name="furniture"
   geometry.forEach((g,i)=>districtMesh(scene,g,mats[i],i===0||i===3))
   const ground=new T.Mesh(new T.PlaneGeometry(850,850),new T.MeshStandardMaterial({color:0xe6e5df}))
 
   ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground)
-  const height=p=>areas[ix(p)]===2?.16:0
+  const height=floorAt
   const obstacles=[]
   const walkable=p=>p[0]>-153&&p[0]<162&&p[1]>-159&&p[1]<155&&free(p)&&
     areas[ix(p)]!==0&&!obstacles.some(o=>Math.abs(o[0]-p[0])<.8&&length(p,o)<o[2])
 
   // One draw call for each family of repeated objects.
   const setCharging=chargingBays(scene,obstacles)
-  for(const {r,span} of stations)space.segment(...r.point(span-.66,11.95),...r.point(span+.66,11.95),.24,'terminal')
+  for(const {r,span} of stations)space.segment(...r.point(span-.66,11.95),...r.point(span+.66,11.95),.31,'terminal')
   const batches={},lamps=[],materials=markings()
   const box=new T.BoxGeometry(),rod=new T.CylinderGeometry(1,1,1,10),ball=new T.IcosahedronGeometry(1,1)
   for(const mat of [materials.cycle,materials.concrete,materials.post]){
@@ -208,7 +195,9 @@ export function buildCity(scene,data){
       const dx=Math.cos(angle)*w/2,dz=-Math.sin(angle)*w/2
       space.segment(x-dx,z-dz,x+dx,z+dz,d/2,'separator')
     }
-    if(key==='stand'||key==='planter')space.post(x,z,key==='stand'?.12:.71)
+    if(key==='stand')space.post(x,z,.135)
+    if(key==='post')space.post(x,z,.06)
+    if(key==='planter')space.post(x,z,.85)
     if(key==='canopy')key+='-'+Math.floor(x/70)+'-'+Math.floor(z/70)
     const group=batches[key]??={geo,mat,transforms:[]}
     const m=new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(w,h,d)).setPosition(x,y,z)
@@ -257,6 +246,7 @@ export function buildCity(scene,data){
   let signal
   for(const [name,{geo,mat,transforms}] of Object.entries(batches)){
     const mesh=new T.InstancedMesh(geo,mat,transforms.length)
+    mesh.name=name
     transforms.forEach((m,i)=>mesh.setMatrixAt(i,m))
     mesh.castShadow=!['bicycle','marks','yellow','cycle','grates','drains','lights'].includes(name);mesh.receiveShadow=mat!==led
     if(name==='lights')signal=mesh
@@ -271,7 +261,8 @@ export function buildCity(scene,data){
     })
     signal.instanceColor.needsUpdate=true
   }
-  return {walkable,height,free,update,areas,distance,lights,space}
+  scene.traverse(m=>{if(m.isInstancedMesh&&m.name!=='lights'&&m.material!==led&&!m.material.isMeshBasicMaterial)m.userData.cityFixed=true})
+  return {walkable,height,ground:contactHeight,free,update,areas,distance,lights,space}
 }
 
 export function lighting(scene,renderer){

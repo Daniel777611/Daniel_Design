@@ -6,7 +6,7 @@ import {commuters} from './district.js'
 import {models} from './models.js'
 import {cartography} from './cartography.js'
 import {createApp} from './phone.js'
-import {finish} from './finish.js'
+import {unrealCity} from './unreal.js'
 import {illuminate} from './illumination.js'
 import {createDisplay} from './map.js'
 import {stations,mix,lerp,length,clamp,heading,closest,phase,options,lookUp,destinations} from './streets.js'
@@ -34,7 +34,7 @@ async function start(){
   let vehicle
   const pedestrians=commuters(scene,meshes,city),moveTraffic=traffic(scene,city.lights,space)
   const vehicleLights=illuminate(zo,meshes)
-  const fleet=createFleet(scene,zo,wheel,space)
+  const fleet=createFleet(scene,zo,wheel,space,city.ground)
   const smooth=(a,b,dt,k)=>mix(a,b,1-Math.exp(-k*dt))
   const turn=(a,b,dt,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-Math.exp(-k*dt))
   const stride=(p,yaw,s)=>[p[0]-s*Math.sin(yaw),p[1]-s*Math.cos(yaw)]
@@ -47,7 +47,7 @@ async function start(){
   const roadPitch=.065
   let selected=0,query='',paused=false,night=true,view='follow',focused=false,lookPitch=roadPitch,lookYaw=0
   let dock=null,clearance=Infinity,editFrom,editStage,mapDrag=null
-  let pitchNow=roadPitch,yawNow=0
+  let pitchNow=roadPitch,yawNow=0,boomHeight=0
   const screenAngle=Math.atan2(2.004-1.285,.545-.11)
   const onboard=()=>['face','paths','ride','finish','choose','keyboard','thanks'].includes(stage)
   const riding=()=>onboard()||stage==='mount'||stage==='dismount'
@@ -77,6 +77,7 @@ async function start(){
   }})
   const display=createDisplay(zo,{motor,select:selectRoute,checkout,another,key:inputKey,destination:continueTo,
     keyboard:()=>{query='';switchStage('keyboard')},back:backFromMap},map)
+  const useEngine=unrealCity(scene,camera,city,display.screen,canvas)
   function resetControl(){
     mapDrag=null
     keys.clear();walkX=walkY=0;movingFinger=drag=null
@@ -357,15 +358,15 @@ async function start(){
     const goal=Math.min(limit,Math.sqrt(9*room))
     speed=clamp(goal,Math.max(0,speed-dt*6),speed+dt*4.4)
     const wanted=Math.min(room,speed*dt)
-    const delta=space.travel(vehicle,path,at,wanted)
+    const steer=d=>turn(direction,heading(path.sample(d-1.05),path.sample(d+1.65)),dt,11)
+    const delta=space.travel(vehicle,path,at,wanted,steer)
     if(delta<wanted){speed=delta/dt;wait=true}
     at+=delta
     car=path.sample(at)
-    if(!ride)zo.position.y=path.heightAt(at)
+
     // A short wheelbase for steering, a longer sight line for the chase rig.
     // Average across the turn instead of aiming at one polyline edge.
-    const bearing=heading(path.sample(at-1.05),path.sample(at+1.65))
-    direction=turn(direction,bearing,dt,11)
+    if(delta>0)direction=steer(at)
     vehicle.place(car,direction)
     wheel.rotation.x-=delta/.18
     if(ride){
@@ -374,13 +375,13 @@ async function start(){
       const aim=heading(path.sample(at-2.4),path.sample(at+5.4))
       yaw=turn(yaw,aim+orbit+(view==='front'?Math.PI:0),dt,4.2)
     }
-    if(path.total-at<.015){
+    if(path.total-at<.00001){
       car=path.sample(path.total)
       if(ride){
         const side=heading(to.p,to.curb)
         // Use a free spot on the pavement, away from the street furniture.
         origin=[0,-.24,.24,-.46,.46].map(a=>stride(car,side+a,3.74))
-          .find(p=>city.height(p)&&city.walkable(p))||stride(car,direction,-1.48)
+          .find(p=>city.height(p)&&city.walkable(p)&&space.open(p,walker))||stride(car,direction,-1.48)
         switchStage('finish')
         changeView('first',true)
       }else switchStage('ready')
@@ -392,19 +393,22 @@ async function start(){
     const duration=entering?clamp(length(origin,car)*.4+.52,1.1,4.6):1.18
     const t=clamp(elapsed/duration,0,1)
     const f=entering?t:1-t
-    const pos=lerp(origin,car,ease(f))
+    // Enter from the open rear. A straight sidewalk-to-deck interpolation
+    // would move both feet through the side housing and its wheel.
+    const rear=stride(car,direction,-1.14)
+    const pos=f<.69?lerp(origin,rear,ease(f/.69)):lerp(rear,car,ease((f-.69)/.31))
     const moved=length(pos,person)
     step+=moved*4.2
     walk=Math.min(1,moved/(dt*2))*(1-f**4)
     person=pos
-    board=ease(clamp((f-.64)/.36,0,1))
+    board=ease(clamp((f-.715)/.195,0,1))
     if(entering){
       if(to)direction=turn(direction,path.angle(0),dt,5)
-      face=turn(face,f<.55?heading(origin,car):direction,dt,10)
+      face=turn(face,f<.55?heading(origin,rear):direction,dt,10)
       yaw=turn(yaw,direction+orbit,dt,3.7)
       pitch=smooth(pitch,.245,dt,4)
     }else{
-      const leave=heading(car,origin)
+      const leave=f>.69?direction+Math.PI:heading(rear,origin)
       face=turn(face,leave,dt,6)
       yaw=turn(yaw,heading(origin,car)-.4,dt,4)
     }
@@ -439,6 +443,7 @@ async function start(){
     if(eye){
       // Eye point is fixed to the deck. Changing the field of view magnifies
       // the real handlebar, keeping fingers and the physical key in perspective.
+      boomHeight=0
       const [cx,cz]=stride(person,direction,.11)
       camera.position.set(cx,zo.position.y+2.004,cz)
       pitchNow=smooth(pitchNow,lookPitch,dt,17)
@@ -471,7 +476,9 @@ async function start(){
     }
     const [cx,cz]=stride(person,yaw,-distance)
     const top=Math.max(0,1-distance/3.48)*3.22
-    camera.position.set(cx,pivot+range*Math.sin(pitch)+top,cz)
+    const lift=board>.92&&!drag?space.boomLift(person,yaw,distance,zo):0
+    boomHeight=smooth(boomHeight,lift,dt,lift>boomHeight?9:3)
+    camera.position.set(cx,pivot+range*Math.sin(pitch)+top+boomHeight,cz)
     // Track the unoccupied vehicle into its bay, then return to the pedestrian.
     const focus=point.set(x,pivot,z)
     // Open on the actual stand and keep the departure visible behind the phone.
@@ -525,7 +532,7 @@ async function start(){
     const active=zo.visible&&!dock?{pos:car,angle:direction,path:stage==='ride'||stage==='pickup'?path:null,d:at}:null
     space.begin()
     const other=fleet.traffic(),foot=flags.includes(stage)||stage==='pickup'||stage==='ready'
-    if(foot)space.body(walker,'pedestrian',person)
+    if(foot||stage==='mount'||stage==='dismount')space.body(walker,'pedestrian',person)
     if(active)vehicle=space.body(zo,'zo',car,direction)
     for(const unit of other)unit.body=space.body(unit,'zo',unit.pos,unit.angle)
     for(const b of stations)if(b.occupied)space.body(b,'zo',b.p,b.angle)
@@ -543,10 +550,10 @@ async function start(){
       if(!first()&&!drag)yaw=turn(yaw,direction+orbit+(view==='front'?Math.PI:0),dt,5)
     }
     returnToBay(dt)
-    const h=city.height(person)
-    rider.position.set(person[0],smooth(rider.position.y,h+board*.301,dt,30),person[1])
+    const h=mix(city.height(person),city.ground(car,direction),board)
+    rider.position.set(person[0],Math.max(h+board*.301,smooth(rider.position.y,h+board*.301,dt,30)),person[1])
     rider.rotation.y=face
-    zo.position.set(car[0],dock||stage==='pickup'?zo.position.y:0,car[1])
+    zo.position.set(car[0],city.ground(car,direction),car[1])
     zo.rotation.y=direction
     contact.visible=board<.1
     pose(time,step,walk,app&&!riding(),board)
@@ -559,7 +566,9 @@ async function start(){
     vehicleLights(night,paused||wait||stage==='ready'||stage==='finish')
     display.draw(stage,selected,stage==='ride'?at/path.total:0,paused,query,elapsed,{trips,car,direction,to,at,time,wait,eye:first()})
     if(time-lastUI>.12){updateUI();lastUI=time}
-    renderer.render(scene,camera)
+    if(!useEngine(first())){
+      renderer.render(scene,camera)
+    }
   }
   const hdr=renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')
   const env=new T.WebGLCubeRenderTarget(256,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -575,13 +584,12 @@ async function start(){
     if(!mat?.isMeshStandardMaterial||finished.has(mat))return
     finished.add(mat)
     mat.envMap=env.texture;mat.envMapIntensity=1.36
-    finish(mat,city.lights,mat.metalness>.2?1.1:.1)
   })
   moveTraffic.reflect(env.texture)
   rider.traverse(m=>{
     const mat=m.material
     if(!mat?.isMeshStandardMaterial||finished.has(mat))return
-    finished.add(mat);finish(mat,city.lights,.09)
+    finished.add(mat);mat.envMap=env.texture;mat.envMapIntensity=.4
   })
   rider.visible=true
   rider.position.y=city.height(person)

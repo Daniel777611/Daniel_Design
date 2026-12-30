@@ -1,5 +1,4 @@
 import * as T from '/projects/ux_design/xplow/demo/fieldwork/vendor/three/three.module.js'
-import {finish} from './finish.js'
 import {junctions,phase,lerp,length,clamp,lanePath} from './streets.js'
 
 function circuit(nodes,offset){
@@ -69,7 +68,7 @@ function trafficFlows(){
   populate([...routes[2]].reverse(),5,7.21,true,.21)
   populate([...routes[4]].reverse(),7,7.21,true,.77)
   // Never initially stack vehicles from two overlapping circuits.
-  return flows.filter((f,i)=>!flows.slice(0,i).some(g=>g.bike===f.bike&&length(g.pos,f.pos)<(g.bike?5:9)))
+  return flows.filter((f,i)=>!flows.slice(0,i).some(g=>length(g.pos,f.pos)<(g.bike===f.bike?(g.bike?5:9):4)))
 }
 
 function shell(sections){
@@ -142,9 +141,6 @@ export function traffic(scene,lamps,space){
     glow:new T.MeshBasicMaterial({map:radial,transparent:true,opacity:.64,toneMapped:false,depthWrite:false,blending:T.AdditiveBlending}),
     shadow:new T.MeshBasicMaterial({map:radial,transparent:true,opacity:.82,depthWrite:false})
   }
-  finish(mats.paint,lamps,1)
-  finish(mats.windows,lamps,1.35)
-  finish(mats.trim,lamps,.17)
   mats.glow.side=T.DoubleSide
   const colors=[0xffa207,0x384552,0xe2e1dc,0x15394b,0xa1221d,0x667886,0xffac0e,0x222532,0xbfc6d2,0xfee8c3]
   function put(geo,mat,tint,x=0,y=0,z=0,w=1,h=1,d=1,rot=null){

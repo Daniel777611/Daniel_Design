@@ -45,7 +45,7 @@ export function streetLights(scene,furniture){
   }))
   halos.onBeforeRender=r=>{halos.material.uniforms.height.value=r.domElement.height}
   scene.add(lens,halos)
-  return {night,field,update(on){night.value=on?1:0;lens.visible=halos.visible=on}}
+  return {night,field,points,update(on){night.value=on?1:0;lens.visible=halos.visible=on}}
 }
 
 export function streetDetails(put,at,l,angle,side,frame,paint,box,materials){
@@ -99,7 +99,7 @@ export function chargingBays(scene,obstacles){
   const label=new T.MeshBasicMaterial({map:new T.CanvasTexture(badge),toneMapped:false})
   const states=stations.map(({p,r,span})=>{
     const group=new T.Group()
-    group.position.set(p[0],.16,p[1]);group.rotation.y=heading(p,r.point(span+1,10.97))
+    group.position.set(p[0],0,p[1]);group.rotation.y=heading(p,r.point(span+1,10.97))
     scene.add(group)
     const strip=new T.MeshBasicMaterial({color:0x669999,toneMapped:false})
     function block(mat,x,y,z,w,h,d){
