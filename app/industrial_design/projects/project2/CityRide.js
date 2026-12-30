@@ -37,7 +37,7 @@ export default function CityRide({ videoRef }) {
 
     return (
         <section className={styles.experience} id="zo-experience" aria-label="ZO interactive city ride">
-            <Image src={path + '/cover.webp'} fill unoptimized sizes="100vw" alt="ZO and its rider at a city crossing" />
+            <Image src={path + '/cover.webp?v=ue-dusk'} fill unoptimized sizes="100vw" alt="A rider on a ZO in the bike lane at dusk, beside city traffic" />
             <div className={styles.caption}>
                 <span className={styles.logo}>ZO</span>
                 <h2>Ride through <br />the city</h2>

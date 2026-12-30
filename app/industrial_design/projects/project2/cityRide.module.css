@@ -62,10 +62,18 @@
 .modal::backdrop { background: #101219; }
 .modal iframe { display: block; width: 100%; height: 100%; border: none; }
 @media (max-width: 700px) {
-    .experience { aspect-ratio: auto; min-height: 510px; align-items: flex-end; }
-    .experience img { object-position: 76% 50%; height: 68% !important; }
-    .experience::before { background: linear-gradient(0deg,#101219 32%,rgba(16,18,25,.62) 47%,transparent 68%); }
-    .caption { margin: 8%; }
+    .experience {
+        --art-height: clamp(260px, 76vw, 360px);
+        aspect-ratio: auto;
+        padding-top: var(--art-height);
+        display: block;
+    }
+    .experience img { object-position: 99% center; height: var(--art-height) !important; }
+    .experience::before {
+        height: var(--art-height);
+        background: linear-gradient(0deg, #101219, transparent 15%);
+    }
+    .caption { margin: 0 8% 8%; }
     .caption h2 br { display: none; }
     .caption h2 br::after { content: ' '; }
     .caption h2 { font-size: clamp(32px,8vw,44px); }
